@@ -110,4 +110,4 @@ async function repayDebt(id){const d=state.debts.find(x=>x.id===id);if(!d)return
 async function closeDebt(id){const d=state.debts.find(x=>x.id===id);if(!d)return;if(!confirm('Clôturer cette dette / créance ?'))return;d.status='paid';d.remaining=0;await persist();renderSettings()}
 
 window.addEventListener('beforeinstallprompt',e=>e.preventDefault());init().catch(e=>alert('Erreur de démarrage MONETA : '+e.message));
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker'in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{if(r.update)r.update().catch(()=>{})}).catch(()=>{})});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())}
