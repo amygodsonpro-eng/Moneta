@@ -82,8 +82,10 @@ function actWeekRange(offset){const now=new Date(),s=actWeekStart(now);s.setDate
 function actRangeShort(s,e){const a=actParse(s),b=actParse(e);return a.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' – '+b.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}
 function actRangeLong(s,e){const a=actParse(s),b=actParse(e);const oa=a.getFullYear()===b.getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'};return 'du '+a.toLocaleDateString('fr-FR',oa)+' au '+b.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}
 function shiftActivityWeek(delta){activityRangeFrom='';activityRangeTo='';const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';activityWeekOffset=Math.min(0,activityWeekOffset+delta);renderActivities()}
-function applyActivityRange(){const f=$('activityFrom')?.value,t=$('activityTo')?.value;if(!f||!t){alert('Choisissez une date de début et une date de fin.');return}if(f>t){alert('La date de début doit être avant la date de fin.');return}activityRangeFrom=f;activityRangeTo=t;activityWeekOffset=0;renderActivities()}
-function clearActivityRange(){activityRangeFrom='';activityRangeTo='';const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';activityWeekOffset=0;renderActivities()}
+function openActivityDatePicker(){let a=activityRangeFrom,b=activityRangeTo;if(!(a&&b)){const r=actWeekRange(activityWeekOffset);a=r.start;b=r.end}const f=$('activityFrom'),t=$('activityTo');if(f)f.value=a;if(t)t.value=b;const c=$('activityClearRangeBtn');if(c)c.style.display=(activityRangeFrom&&activityRangeTo)?'block':'none';$('activityDateModal')?.classList.add('open')}
+function closeActivityDatePicker(){$('activityDateModal')?.classList.remove('open')}
+function applyActivityRange(){const f=$('activityFrom')?.value,t=$('activityTo')?.value;if(!f||!t){alert('Choisissez une date de début et une date de fin.');return}if(f>t){alert('La date de début doit être avant la date de fin.');return}activityRangeFrom=f;activityRangeTo=t;activityWeekOffset=0;closeActivityDatePicker();renderActivities()}
+function clearActivityRange(){activityRangeFrom='';activityRangeTo='';const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';activityWeekOffset=0;closeActivityDatePicker();renderActivities()}
 function renderActivities(){
   if(!$('allActivities'))return;
   const as=$('activityAccount');
@@ -101,7 +103,8 @@ function renderActivities(){
   const total=items.length;
   if($('activityWeekLabel'))$('activityWeekLabel').textContent=rangeActive?'Période filtrée':actRangeShort(rs,re);
   const next=$('activityNextWeek');if(next)next.disabled=!rangeActive&&activityWeekOffset>=0;
-  if($('activityRangeInfo'))$('activityRangeInfo').textContent=(rangeActive?'Filtre actif : '+actRangeLong(rs,re):(activityWeekOffset===0?'Cette semaine':'Semaine '+actRangeLong(rs,re)))+' · '+total+' opération(s)'+(total>200?' · 200 premières affichées':'');
+  const db=$('activityDateButton');if(db){db.textContent=rangeActive?'📅 '+actRangeShort(rs,re)+' · Modifier':'📅 Choisir une période';db.classList.toggle('active',rangeActive)}
+  if($('activityRangeInfo'))$('activityRangeInfo').textContent=(rangeActive?'Période filtrée':(activityWeekOffset===0?'Cette semaine':'Semaine sélectionnée'))+' · '+total+' opération(s)'+(total>200?' · 200 premières affichées':'');
   const shown=items.slice(0,200),groups=[],map=new Map();
   shown.forEach(e=>{const ws=actWeekStart(actParse(e.sortDate)),wk=localDay(ws);if(!map.has(wk)){const we=new Date(ws);we.setDate(we.getDate()+6);const g={start:wk,end:localDay(we),items:[]};map.set(wk,g);groups.push(g)}map.get(wk).items.push(e)});
   const nowWeek=localDay(actWeekStart(new Date()));
