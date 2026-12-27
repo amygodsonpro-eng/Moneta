@@ -185,7 +185,7 @@ if(ghBusy)return;const g=ghCfg(),token=ghToken(),key=ghKey();
 if(!g.enabled||!token||!key){if(!auto)alert('Configure d’abord la sauvegarde GitHub.');return}
 if(!g.auto){if(!auto)alert('La sauvegarde automatique est en pause : utilise « Restaurer » avant de sauvegarder.');return}ghBusy=true;
 try{if($('ghStatus'))$('ghStatus').textContent='Sauvegarde…';
-const txt=JSON.stringify(ghPayload());const hash=hexOf(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt)));
+const rawTxt=JSON.stringify(ghPayload());const hash=hexOf(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rawTxt)));const txt=JSON.stringify({app:'MONETA',data:ghPayload()});
 if(auto&&g.lastHash===hash&&g.lastSha){updateGithubUI();return}
 const enc=await ghEncrypt(txt,key);const file={app:'MONETA-VAULT',version:1,createdAt:new Date().toISOString(),salt:localStorage.getItem('moneta_gh_salt')||'',iv:enc.iv,data:enc.data};
 const remote=await ghRemote(token,g);const body={message:'Sauvegarde MONETA '+(auto?'automatique ':'')+new Date().toLocaleString('fr-FR'),content:b64std(new TextEncoder().encode(JSON.stringify(file))),branch:g.branch};if(remote&&remote.sha)body.sha=remote.sha;
@@ -200,8 +200,8 @@ if(!skipConfirm&&!confirm('Restaurer la sauvegarde en ligne remplacera les donn�
 try{if($('ghStatus'))$('ghStatus').textContent='Restauration…';
 const remote=await ghRemote(token,g);if(!remote||!remote.content)throw Error('Aucune sauvegarde en ligne trouvée.');
 const env=JSON.parse(new TextDecoder().decode(fromB64std(remote.content)));const txt=await ghDecrypt(env,key);const p=JSON.parse(txt);
-if(p.app!=='MONETA'||!p.data)throw Error('Sauvegarde en ligne invalide.');
-const restored=normalize(p.data);restored.settings.githubBackup={...g,enabled:true,auto:true,lastBackup:new Date().toISOString(),lastError:null,lastSha:remote.sha,lastHash:null};
+let data;if(p&&p.app==='MONETA'&&p.data)data=p.data;else if(p&&Array.isArray(p.accounts)&&Array.isArray(p.entries))data=p;else throw Error('Sauvegarde en ligne invalide.');
+const restored=normalize(data);if(!Array.isArray(restored.accounts)||!Array.isArray(restored.entries))throw Error('Sauvegarde en ligne invalide.');restored.settings.githubBackup={...g,enabled:true,auto:true,lastBackup:new Date().toISOString(),lastError:null,lastSha:remote.sha,lastHash:null};
 state=restored;state.settings.githubBackup.lastHash=hexOf(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(ghPayload()))));
 await persist(true);render();renderSettings();updateGithubUI();scheduleGithubAuto();alert('Sauvegarde en ligne restaurée.');
 }catch(e){if($('ghStatus'))$('ghStatus').textContent='Erreur';alert('Restauration GitHub impossible : '+e.message)}
