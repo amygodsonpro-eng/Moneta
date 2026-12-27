@@ -75,7 +75,7 @@ function entryIcon(e){if(e.entryType==='Transfert')return 'swap';const m=CAT_ICO
 function hydrateIcons(){document.querySelectorAll('[data-ico]').forEach(el=>{el.innerHTML=icon(el.dataset.ico)})}
 function activityHTML(e){const sign=e.kind==='income'?'+':e.kind==='expense'?'−':'';const amt=e.entryType==='Transfert'?fmt(e.amount,e.currency):sign+fmt(e.amount,e.currency);const cls=e.entryType==='Transfert'?'transfer':(e.kind==='income'?'income':'expense');return `<div class="item"><div class="ileft"><span class="ibadge ${cls}">${icon(entryIcon(e))}</span><div><div class="item-title">${escapeHTML(e.description||e.category||e.entryType)}</div><div class="item-sub">${e.entryType}${e.category?' · '+escapeHTML(e.category):''}${e.accountLabel?' · <b style="color:var(--gold);font-weight:600">'+escapeHTML(e.accountLabel)+'</b>':''} · ${escapeHTML(e.sortDate)}</div><div class="btnrow" style="margin-top:7px"><button class="btn" onclick="editEntry('${e.id}','${e.entryType}')">Modifier</button><button class="btn danger" onclick="deleteEntry('${e.id}','${e.entryType}')">Supprimer</button></div></div></div><div class="amount">${amt}<div class="item-sub">${e.currency}</div></div></div>`}
 function recentHTML(e){const cls=e.entryType==='Transfert'?'transfer':(e.kind==='income'?'income':'expense');return `<div class="item"><div class="ileft"><span class="ibadge ${cls}">${icon(entryIcon(e))}</span><div><div class="item-title">${escapeHTML(e.description||e.entryType)}</div><div class="item-sub">${e.entryType}${e.accountLabel?' · <b style="color:var(--gold);font-weight:600">'+escapeHTML(e.accountLabel)+'</b>':''} · ${escapeHTML(e.sortDate)}</div></div></div><div class="amount">${e.kind==='income'?'+':e.kind==='expense'?'−':''}${fmt(e.amount,e.currency)}</div></div>`}
-let activityWeekOffset=0,activityRangeFrom='',activityRangeTo='';
+let activityWeekOffset=0,activityRangeFrom='',activityRangeTo='',activityFiltersOpen=false;
 function actParse(s){const p=String(s||'').slice(0,10).split('-').map(Number);return new Date(p[0]||1970,(p[1]||1)-1,p[2]||1)}
 function actWeekStart(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return x}
 function actWeekRange(offset){const now=new Date(),s=actWeekStart(now);s.setDate(s.getDate()+offset*7);const e=new Date(s);e.setDate(e.getDate()+6);return {start:localDay(s),end:localDay(e)}}
@@ -84,8 +84,11 @@ function actRangeLong(s,e){const a=actParse(s),b=actParse(e);const oa=a.getFullY
 function shiftActivityWeek(delta){activityRangeFrom='';activityRangeTo='';const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';activityWeekOffset=Math.min(0,activityWeekOffset+delta);renderActivities()}
 function openActivityDatePicker(){let a=activityRangeFrom,b=activityRangeTo;if(!(a&&b)){const r=actWeekRange(activityWeekOffset);a=r.start;b=r.end}const f=$('activityFrom'),t=$('activityTo');if(f)f.value=a;if(t)t.value=b;const c=$('activityClearRangeBtn');if(c)c.style.display=(activityRangeFrom&&activityRangeTo)?'block':'none';$('activityDateModal')?.classList.add('open')}
 function closeActivityDatePicker(){$('activityDateModal')?.classList.remove('open')}
+function toggleActivityFilters(){activityFiltersOpen=!activityFiltersOpen;const p=$('activityFilters');if(p)p.style.display=activityFiltersOpen?'block':'none';renderActivities()}
 function applyActivityRange(){const f=$('activityFrom')?.value,t=$('activityTo')?.value;if(!f||!t){alert('Choisissez une date de début et une date de fin.');return}if(f>t){alert('La date de début doit être avant la date de fin.');return}activityRangeFrom=f;activityRangeTo=t;activityWeekOffset=0;closeActivityDatePicker();renderActivities()}
 function clearActivityRange(){activityRangeFrom='';activityRangeTo='';const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';activityWeekOffset=0;closeActivityDatePicker();renderActivities()}
+function applyActivityQuick(kind){if(kind==='week'||kind==='lastweek'){activityRangeFrom='';activityRangeTo='';activityWeekOffset=kind==='lastweek'?-1:0;const f=$('activityFrom'),t=$('activityTo');if(f)f.value='';if(t)t.value='';closeActivityDatePicker();renderActivities();return}const now=new Date();let rs,re;if(kind==='month'){rs=localDay(new Date(now.getFullYear(),now.getMonth(),1));re=localDay(new Date(now.getFullYear(),now.getMonth()+1,0))}else{rs=localDay(new Date(now.getFullYear(),now.getMonth()-1,1));re=localDay(new Date(now.getFullYear(),now.getMonth(),0))}activityRangeFrom=rs;activityRangeTo=re;activityWeekOffset=0;closeActivityDatePicker();renderActivities()}
+function actTotalsHTML(items){const inc={},exp={};items.forEach(e=>{if(e.kind!=='income'&&e.kind!=='expense')return;const n=Number(e.amount)||0;if(!n)return;const c=e.currency||activeCurrency();const t=e.kind==='income'?inc:exp;t[c]=(t[c]||0)+n});const line=(o,sign)=>{const ks=Object.keys(o);return ks.length?sign+' '+ks.map(c=>fmt(o[c],c)).join(' · '):fmt(0,activeCurrency())};return `<div class="acttotal expense"><span>Dépenses</span><b>${line(exp,'−')}</b></div><div class="acttotal income"><span>Revenus</span><b>${line(inc,'+')}</b></div>`}
 function renderActivities(){
   if(!$('allActivities'))return;
   const as=$('activityAccount');
@@ -94,6 +97,7 @@ function renderActivities(){
   if(q)items=items.filter(e=>[e.description,e.category,e.accountName,e.accountLabel,e.accountActivity,e.entryType,e.date,e.amount,e.currency].some(v=>String(v||'').toLocaleLowerCase('fr-FR').includes(q)));
   if(type!=='all')items=items.filter(e=>e.kind===type);
   const acc=$('activityAccount')?.value||'all';if(acc!=='all')items=items.filter(e=>e.accountId===acc||e.fromId===acc||e.toId===acc);
+  const activeFilters=(q?1:0)+(type!=='all'?1:0)+(acc!=='all'?1:0);
   if($('activitySort')?.value==='old')items.reverse();
   const rangeActive=!!(activityRangeFrom&&activityRangeTo);
   let rs,re;
@@ -101,6 +105,8 @@ function renderActivities(){
   else{const r=actWeekRange(activityWeekOffset);rs=r.start;re=r.end}
   items=items.filter(e=>{const d=String(e.sortDate||'').slice(0,10);return d>=rs&&d<=re});
   const total=items.length;
+  if($('activityTotals'))$('activityTotals').innerHTML=actTotalsHTML(items);
+  const fb=$('activityFilterBtn');if(fb){fb.textContent=activityFiltersOpen?'Masquer les filtres':(activeFilters?'Filtrer · '+activeFilters+' actif'+(activeFilters>1?'s':''):'Filtrer');fb.classList.toggle('active',activityFiltersOpen||activeFilters>0)}
   if($('activityWeekLabel'))$('activityWeekLabel').textContent=rangeActive?'Période filtrée':actRangeShort(rs,re);
   const next=$('activityNextWeek');if(next)next.disabled=!rangeActive&&activityWeekOffset>=0;
   const db=$('activityDateButton');if(db){db.textContent=rangeActive?'📅 '+actRangeShort(rs,re)+' · Modifier':'📅 Choisir une période';db.classList.toggle('active',rangeActive)}
