@@ -156,16 +156,16 @@ async function ghDeriveKey(pass,salt){const k=await crypto.subtle.importKey('raw
 async function ghEncrypt(text,keyB64){const k=await crypto.subtle.importKey('raw',fromB64url(keyB64),{name:'AES-GCM'},false,['encrypt']);const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(text));return {iv:b64std(iv),data:b64std(new Uint8Array(ct))}}
 async function ghDecrypt(env,keyB64){const k=await crypto.subtle.importKey('raw',fromB64url(keyB64),{name:'AES-GCM'},false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64std(env.iv)},k,fromB64std(env.data));return new TextDecoder().decode(pt)}
 function ghPayload(){const c=JSON.parse(JSON.stringify(state));if(c.settings)delete c.settings.githubBackup;return c}
-function ghHeaders(token){return {'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'}}
+function ghHeaders(token,json){const h={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'};if(json)h['Content-Type']='application/json';return h}
 function ghContentsUrl(g){return 'https://api.github.com/repos/'+g.repo+'/contents/'+encodeURIComponent(g.path)}
-async function ghRemote(token,g){const r=await fetch(ghContentsUrl(g)+'?ref='+encodeURIComponent(g.branch),{headers:ghHeaders(token),cache:'no-store'});if(r.status===404)return null;if(!r.ok){let m='GitHub '+r.status;try{const j=await r.json();if(j.message)m+=' — '+j.message}catch(e){}throw Error(m)}return await r.json()}
-async function ghPut(token,g,body){let r=await fetch(ghContentsUrl(g),{method:'PUT',headers:ghHeaders(token),body:JSON.stringify(body),cache:'no-store'});if(r.status===409){const again=await ghRemote(token,g);if(again&&again.sha){body.sha=again.sha;r=await fetch(ghContentsUrl(g),{method:'PUT',headers:ghHeaders(token),body:JSON.stringify(body),cache:'no-store'})}}if(!r.ok){let m='GitHub '+r.status;try{const j=await r.json();if(j.message)m+=' — '+j.message}catch(e){}throw Error(m)}return await r.json()}
+async function ghRemote(token,g){let r;try{r=await fetch(ghContentsUrl(g)+'?ref='+encodeURIComponent(g.branch),{headers:ghHeaders(token)})}catch(e){throw Error('Lecture GitHub bloquée ('+(e&&e.message?e.message:e)+')')}if(r.status===404)return null;if(!r.ok){let m='GitHub '+r.status;try{const j=await r.json();if(j.message)m+=' — '+j.message}catch(e){}throw Error(m)}return await r.json()}
+async function ghPut(token,g,body){const doPut=async()=>{try{return await fetch(ghContentsUrl(g),{method:'PUT',headers:ghHeaders(token,true),body:JSON.stringify(body)})}catch(e){throw Error('Envoi GitHub bloqué ('+(e&&e.message?e.message:e)+')')}};let r=await doPut();if(r.status===409){const again=await ghRemote(token,g);if(again&&again.sha){body.sha=again.sha;r=await doPut()}}if(!r.ok){let m='GitHub '+r.status;try{const j=await r.json();if(j.message)m+=' — '+j.message}catch(e){}throw Error(m)}return await r.json()}
 async function configureGithub(token,pass){
 token=String(token||'').trim();pass=String(pass||'');
 if(!token)throw Error('Jeton GitHub manquant.');
 if(pass.length<8)throw Error('La phrase secrète doit contenir au moins 8 caractères.');
 const g=ghCfg(),repo='amygodsonpro-eng/Moneta-vault';Object.assign(g,{repo:repo,branch:'main',path:'moneta-backup.json'});
-let rr;try{rr=await fetch('https://api.github.com/repos/'+repo,{headers:ghHeaders(token),cache:'no-store'})}catch(e){throw Error('Connexion à GitHub impossible. Vérifie ta connexion Internet.')}
+let rr;try{rr=await fetch('https://api.github.com/repos/'+repo,{headers:ghHeaders(token)})}catch(e){throw Error('Connexion à GitHub impossible. Vérifie ta connexion Internet.')}
 if(rr.status===401)throw Error('Jeton GitHub refusé. Vérifie qu’il est complet et non expiré.');
 if(rr.status===404)throw Error('Dépôt privé Moneta-vault introuvable ou jeton sans accès.');
 if(!rr.ok)throw Error('GitHub a répondu '+rr.status+'.');
