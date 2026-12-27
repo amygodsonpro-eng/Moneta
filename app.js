@@ -193,15 +193,16 @@ const done=await ghPut(token,g,body);g.lastBackup=new Date().toISOString();g.las
 await persist(true);updateGithubUI();if(!auto)alert('Sauvegarde en ligne terminée.');
 }catch(e){g.lastError=e.message||'Erreur';try{await persist(true)}catch(_){}updateGithubUI();if(!auto)alert('Sauvegarde GitHub impossible : '+g.lastError)}finally{ghBusy=false}
 }
+function ghExtractState(p){if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){return null}}if(!p||typeof p!=='object')return null;if(p.app==='MONETA'&&p.data&&typeof p.data==='object')return p.data;if(p.data&&typeof p.data==='object'&&(p.data.accounts||p.data.entries||p.data.settings))return p.data;if(p.state&&typeof p.state==='object'&&(p.state.accounts||p.state.entries||p.state.settings))return p.state;if(p.accounts||p.entries||p.settings)return p;return null}
 async function githubRestore(skipConfirm){
 const g=ghCfg(),token=ghToken(),key=ghKey();
 if(!g.enabled||!token||!key)return alert('Configure d’abord la sauvegarde GitHub.');
 if(!skipConfirm&&!confirm('Restaurer la sauvegarde en ligne remplacera les données de cet appareil. Continuer ?'))return;
 try{if($('ghStatus'))$('ghStatus').textContent='Restauration…';
 const remote=await ghRemote(token,g);if(!remote||!remote.content)throw Error('Aucune sauvegarde en ligne trouvée.');
-const env=JSON.parse(new TextDecoder().decode(fromB64std(remote.content)));const txt=await ghDecrypt(env,key);const p=JSON.parse(txt);
-let data;if(p&&p.app==='MONETA'&&p.data)data=p.data;else if(p&&Array.isArray(p.accounts)&&Array.isArray(p.entries))data=p;else throw Error('Sauvegarde en ligne invalide.');
-const restored=normalize(data);if(!Array.isArray(restored.accounts)||!Array.isArray(restored.entries))throw Error('Sauvegarde en ligne invalide.');restored.settings.githubBackup={...g,enabled:true,auto:true,lastBackup:new Date().toISOString(),lastError:null,lastSha:remote.sha,lastHash:null};
+const env=JSON.parse(new TextDecoder().decode(fromB64std(remote.content)));let txt;try{txt=await ghDecrypt(env,key)}catch(e){throw Error('Phrase secrète incorrecte ou sauvegarde illisible.')}let p;try{p=JSON.parse(txt)}catch(e){throw Error('Contenu déchiffré illisible.')}
+const data=ghExtractState(p);if(!data||typeof data!=='object')throw Error('Format de sauvegarde non reconnu.');
+const restored=normalize(data);restored.settings.githubBackup={...g,enabled:true,auto:true,lastBackup:new Date().toISOString(),lastError:null,lastSha:remote.sha,lastHash:null};
 state=restored;state.settings.githubBackup.lastHash=hexOf(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(ghPayload()))));
 await persist(true);render();renderSettings();updateGithubUI();scheduleGithubAuto();alert('Sauvegarde en ligne restaurée.');
 }catch(e){if($('ghStatus'))$('ghStatus').textContent='Erreur';alert('Restauration GitHub impossible : '+e.message)}
@@ -210,8 +211,8 @@ async function verifyFaceForReset(){if(!faceConfigured())return false;try{const 
 async function resetWithTwoFactor(){
 if(!confirm('Réinitialiser les données financières de cet appareil ? La sauvegarde GitHub restera intacte.'))return;
 const p=prompt('1/2 — Entre ton PIN pour confirmer la réinitialisation.');if(p===null)return;if(!(await pinMatches(p)))return alert('PIN incorrect.');
-if(!faceConfigured())return alert('Active Face ID dans Sécurité pour valider le reset à deux facteurs.');
-const ok=await verifyFaceForReset();if(!ok)return alert('Face ID non validé. Réinitialisation annulée.');
+let ok=false;if(faceConfigured())ok=await verifyFaceForReset();
+if(!ok){const msg=faceConfigured()?'2/2 — Face ID n’a pas abouti. Pour confirmer la réinitialisation, tape SUPPRIMER.':'2/2 — Face ID n’est pas configuré dans ce navigateur. Pour confirmer la réinitialisation, tape SUPPRIMER.';const txt=prompt(msg);if(txt===null)return;if(String(txt).trim().toUpperCase()!=='SUPPRIMER')return alert('Confirmation incorrecte. Réinitialisation annulée.');}
 if(ghTimer){clearTimeout(ghTimer);ghTimer=null}
 const s=state.settings,keep={pinHash:s.pinHash,pinSalt:s.pinSalt,pinAlgo:s.pinAlgo,pinLength:s.pinLength,faceIdId:s.faceIdId,faceIdRp:s.faceIdRp,faceUserId:s.faceUserId};
 const gb={...ghCfg(),auto:false,lastHash:null,lastError:null};const fresh=defaultState();Object.assign(fresh.settings,keep);fresh.settings.githubBackup=gb;state=fresh;
