@@ -114,7 +114,214 @@ function editAccount(id){const a=state.accounts.find(x=>x.id===id);if(a)openForm
 async function deleteEntry(id,type){if(!confirm('Supprimer cette opération ? Elle sera retirée des soldes et des analyses.'))return;if(type==='Transfert')state.transfers=state.transfers.filter(x=>x.id!==id);else{const e=state.entries.find(x=>x.id===id);if(e){e.deletedAt=new Date().toISOString();audit('delete','entry',e,null)}}await persist();render()}
 async function archiveAccount(id){const a=state.accounts.find(x=>x.id===id);if(!a)return;if(!confirm('Archiver ce compte ? Son historique sera conservé.'))return;a.status='archived';audit('archive','account',a,null);await persist();render()}
 function contributeGoal(id){openForm('goalContrib',{goalId:id})}
-function renderAnalytics(){const m=monthTotals(),rateSaving=m.income?Math.round((m.income-m.expense)/m.income*100):0;$('savingRate').textContent=rateSaving+' %';$('netFlow').textContent=fmt(fromUSD(m.income-m.expense,activeCurrency()),activeCurrency());const months=[];const now=new Date();for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');let inc=0,out=0;profileEntries().filter(e=>String(e.date).startsWith(key)&&!e.deletedAt).forEach(e=>{const v=toUSD(e.amount,e.currency||'USD',e.fxRate);if(e.kind==='income')inc+=v;else out+=v});months.push({label:d.toLocaleDateString('fr-FR',{month:'short'}),inc,out})}const max=Math.max(1,...months.flatMap(x=>[x.inc,x.out]));$('monthlyChart').innerHTML=`<div class="bars">${months.map(x=>`<div class="barwrap"><div class="barval">${Math.round(x.inc)}</div><div style="display:flex;align-items:end;gap:3px;height:${Math.max(3,x.inc/max*95)}%;width:100%;justify-content:center"><div class="bar" style="height:100%;background:linear-gradient(#00e05a,#009e37)"></div><div class="bar" style="height:${Math.max(3,x.out/max*95)}%;background:linear-gradient(#e6e6e6,#8a8a8a)"></div></div><div class="barlabel">${x.label}</div></div>`).join('')}</div><div class="small" style="margin-top:8px">🟢 Revenus · ⚪ Dépenses · Valeurs converties en USD pour comparaison.</div>`;const cats={};profileEntries().filter(e=>e.kind==='expense'&&!e.deletedAt).forEach(e=>cats[e.category||'Autre']=(cats[e.category||'Autre']||0)+toUSD(e.amount,e.currency||'USD',e.fxRate));$('categoryStats').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="item"><span class="item-title">${escapeHTML(k)}</span><b>${fmt(fromUSD(v,activeCurrency()),activeCurrency())}</b></div>`).join('')||'<div class="empty">Aucune dépense à analyser.</div>';$('accountStats').innerHTML=profileAccounts().map(a=>`<div class="item"><span class="item-title">${escapeHTML(a.name)}</span><b>${fmt(accountBalance(a),a.currency)}</b></div>`).join('')||'<div class="empty">Aucun compte.</div>'}
+let analyticsPeriod='month',analyticsDrill=null;
+const AP_LABELS={week:'Semaine',month:'Mois',m3:'3 mois',m6:'6 mois',m12:'12 mois',all:'Tout'};
+const AP_COLORS=['#00d54b','#4c9aff','#ffd166','#ff7b7b','#b28dff','#2ec4b6','#ff9f43','#8d8d8d','#e056fd','#55efc4','#f368e0','#feca57'];
+function aParse(s){const p=String(s||'').slice(0,10).split('-').map(Number);return new Date(p[0]||1970,(p[1]||1)-1,p[2]||1)}
+function aStartOfWeek(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return x}
+function aEndOfWeek(d){const x=aStartOfWeek(d);x.setDate(x.getDate()+6);return x}
+function aEndOfMonth(d){return new Date(d.getFullYear(),d.getMonth()+1,0)}
+function aAddDays(d,n){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
+function aPct(n){const v=Number(n);if(!isFinite(v))return '—';return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(v)+' %'}
+function aPeriodWord(p){return p==='week'?'cette semaine':p==='month'?'ce mois':p==='m3'?'ces 3 mois':p==='m6'?'ces 6 mois':p==='m12'?'ces 12 mois':'toute la période'}
+function aMonthRange(){const n=new Date();return {start:localDay(new Date(n.getFullYear(),n.getMonth(),1)),end:localDay(aEndOfMonth(n))}}
+function analyticsRange(p=analyticsPeriod){
+  const now=new Date();
+  if(p==='week'){const s=aStartOfWeek(now),e=aEndOfWeek(now);return {start:localDay(s),end:localDay(e),prevStart:localDay(aAddDays(s,-7)),prevEnd:localDay(aAddDays(e,-7)),prevLabel:'semaine précédente'}}
+  if(p==='month'){const s=new Date(now.getFullYear(),now.getMonth(),1),e=aEndOfMonth(now),ps=new Date(now.getFullYear(),now.getMonth()-1,1),pe=new Date(now.getFullYear(),now.getMonth(),0);return {start:localDay(s),end:localDay(e),prevStart:localDay(ps),prevEnd:localDay(pe),prevLabel:'mois précédent'}}
+  if(['m3','m6','m12'].includes(p)){const n=Number(p.slice(1));const s=new Date(now.getFullYear(),now.getMonth()-(n-1),1),e=aEndOfMonth(now),ps=new Date(s.getFullYear(),s.getMonth()-n,1),pe=new Date(s.getFullYear(),s.getMonth(),0);return {start:localDay(s),end:localDay(e),prevStart:localDay(ps),prevEnd:localDay(pe),prevLabel:n+' mois précédents'}}
+  const ds=profileEntries().filter(e=>!e.deletedAt&&e.date).map(e=>String(e.date).slice(0,10)).sort();
+  return {start:ds.length?ds[0]:localDay(now),end:localDay(now),prevStart:null,prevEnd:null,prevLabel:''};
+}
+function aRangeLabel(r,p){
+  const s=aParse(r.start),e=aParse(r.end);
+  if(p==='month')return s.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  if(p==='week')return 'Du '+s.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' au '+e.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+  if(p==='all')return 'Tout l’historique';
+  return 'Du '+s.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})+' au '+e.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+}
+function aIsFixed(e){
+  if(e.recurringId)return true;
+  const d=String(e.description||'').trim().toLowerCase();
+  if(d&&(state.recurring||[]).some(r=>r.profileId===(e.profileId||state.activeProfileId)&&String(r.name||'').trim().toLowerCase()===d))return true;
+  return ['Loyer','Internet','Abonnements','Électricité','Eau','Téléphone','Assurance'].includes(e.category||'');
+}
+function aPeriodStats(r){
+  const es=profileEntries().filter(e=>!e.deletedAt&&e.date>=r.start&&e.date<=r.end);
+  let income=0,expense=0,fixed=0,variable=0;const cats={};
+  es.forEach(e=>{const v=toUSD(e.amount,e.currency||'USD',e.fxRate);if(e.kind==='income')income+=v;else if(e.kind==='expense'){expense+=v;const c=e.category||'Autre';cats[c]=(cats[c]||0)+v;if(aIsFixed(e))fixed+=v;else variable+=v}});
+  return {income,expense,net:income-expense,saving:income>0?Math.round((income-expense)/income*1000)/10:null,cats,fixed,variable,entries:es};
+}
+function aDelta(cur,prev,goodUp,unit,currency,label){
+  if(prev===undefined||prev===null)return '';
+  const diff=cur-prev;const same=Math.abs(diff)<0.005;const lab=label||'vs période préc.';
+  if(same)return `<div class="delta flat">= ${escapeHTML(lab)}</div>`;
+  const up=diff>0;const cls=up===goodUp?'up':'down';let text='';
+  if(unit==='points')text=(up?'+':'')+(Math.round(diff*10)/10).toLocaleString('fr-FR')+' pt';
+  else{const pct=prev!==0?Math.round(diff/Math.abs(prev)*1000)/10:null;text=(pct===null?(up?'+100 %':'-100 %'):((up?'+':'')+pct.toLocaleString('fr-FR')+' %'))+' ('+(up?'+':'-')+fmt(fromUSD(Math.abs(diff),currency),currency)+')'}
+  return `<div class="delta ${cls}">${text} · ${escapeHTML(lab)}</div>`;
+}
+function aBalanceAt(a,end){
+  let v=cents(a.opening);
+  state.entries.filter(e=>e.accountId===a.id&&!e.deletedAt&&String(e.date||'')<=end).forEach(e=>v+=(e.kind==='income'?1:-1)*cents(e.amount));
+  state.transfers.filter(t=>String(t.date||'')<=end).forEach(t=>{if(t.fromId===a.id)v-=cents(t.amount)+cents(t.fee||0);if(t.toId===a.id)v+=cents(t.received)});
+  return v/100;
+}
+function aNetWorthAt(end){
+  const assets=profileAccounts().reduce((s,a)=>s+toUSD(aBalanceAt(a,end),a.currency,a.fxRate||rate(a.currency)),0);
+  const liab=state.debts.filter(d=>d.profileId===state.activeProfileId&&d.kind==='borrowed'&&d.status!=='paid').reduce((s,d)=>s+toUSD(d.remaining,d.currency),0);
+  return assets-liab;
+}
+function aNetWorthSeries(p){
+  const now=new Date(),pts=[];
+  if(p==='week'){for(let i=7;i>=0;i--){const e=aAddDays(aEndOfWeek(now),-7*i);const key=localDay(e);pts.push({label:e.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),value:aNetWorthAt(key)})}}
+  else{const n=(p==='m12'||p==='all')?12:6;for(let i=n-1;i>=0;i--){const e=new Date(now.getFullYear(),now.getMonth()-i+1,0);const key=localDay(e);pts.push({label:e.toLocaleDateString('fr-FR',{month:'short'}),value:aNetWorthAt(key)})}}
+  return pts;
+}
+function aLineSVG(pts){
+  if(!pts.length)return '<div class="empty">Pas encore de données.</div>';
+  const cur=activeCurrency(),W=340,H=165,L=8,R=8,T=18,B=28;
+  const vals=pts.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=(max-min)||Math.max(1,Math.abs(max)*0.1);
+  const x=i=>L+(pts.length===1?(W-L-R)/2:i*(W-L-R)/(pts.length-1));
+  const y=v=>T+(1-(v-min)/span)*(H-T-B);
+  const coords=pts.map((p,i)=>[x(i),y(p.value)]);
+  const path=coords.map((c,i)=>(i?'L':'M')+c[0].toFixed(1)+' '+c[1].toFixed(1)).join(' ');
+  const area=path+' L '+coords[coords.length-1][0].toFixed(1)+' '+(H-B)+' L '+coords[0][0].toFixed(1)+' '+(H-B)+' Z';
+  const grid=[0,.5,1].map(t=>{const yy=T+t*(H-T-B);return `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#232323" stroke-width="1"/>`}).join('');
+  const dots=coords.map((c,i)=>`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${i===coords.length-1?'4':'2.6'}" fill="#00d54b" stroke="#000" stroke-width="${i===coords.length-1?'1.5':'0'}"/>`).join('');
+  const lbl=pts.map((p,i)=>((pts.length<=8||i%2===0||i===pts.length-1)?`<text x="${x(i).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="8.5" fill="#8d8d8d">${escapeHTML(p.label)}</text>`:'')).join('');
+  const valLbl=`<text x="${L}" y="${T-5}" font-size="8.5" fill="#8d8d8d">${escapeHTML(fmt(fromUSD(min,cur),cur))}</text><text x="${W-R}" y="${T-5}" text-anchor="end" font-size="8.5" fill="#8d8d8d">${escapeHTML(fmt(fromUSD(max,cur),cur))}</text>`;
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du patrimoine net"><defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#00d54b" stop-opacity=".35"/><stop offset="100%" stop-color="#00d54b" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#nwg)"/><path d="${path}" fill="none" stroke="#00d54b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>${dots}${lbl}${valLbl}</svg>`;
+}
+function aMonthlySeries(n=12){
+  const now=new Date(),arr=[];
+  for(let i=n-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');const st=aPeriodStats({start:key+'-01',end:localDay(aEndOfMonth(d))});arr.push({key,label:d.toLocaleDateString('fr-FR',{month:'short'}),income:st.income,expense:st.expense,net:st.income-st.expense})}
+  return arr;
+}
+function aBarsSVG(series,interactive=true){
+  const W=340,H=170,L=8,R=8,T=12,B=30,max=Math.max(1,...series.flatMap(m=>[m.income,m.expense]));
+  const slot=(W-L-R)/series.length,bw=Math.min(8,slot/3.2),gap=Math.max(1.5,(slot-2*bw)/3),base=H-B,h=v=>Math.max(0,v/max*(H-T-B));
+  const bars=series.map((m,i)=>{const cx=L+slot*i+slot/2,x1=cx-bw-gap/2,x2=cx+gap/2,h1=h(m.income),h2=h(m.expense);const lbl=(i%2===0||i===series.length-1)?`<text x="${cx}" y="${H-9}" text-anchor="middle" font-size="8" fill="#8d8d8d">${escapeHTML(m.label)}</text>`:'';const click=interactive?` onclick="drillAnalytics('month','${m.key}')" style="cursor:pointer"`:'';return `<g${click}><rect x="${x1.toFixed(1)}" y="${(base-h1).toFixed(1)}" width="${bw.toFixed(1)}" height="${h1.toFixed(1)}" rx="2" fill="#00d54b"/><rect x="${x2.toFixed(1)}" y="${(base-h2).toFixed(1)}" width="${bw.toFixed(1)}" height="${h2.toFixed(1)}" rx="2" fill="#9aa0a6"/>${interactive?`<rect x="${(L+slot*i).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${H-T}" fill="transparent"/>`:''}${lbl}</g>`}).join('');
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenus et dépenses sur 12 mois"><line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" stroke="#2a2a2a" stroke-width="1"/>${bars}</svg>${interactive?'<div class="small" style="margin-top:6px">🟢 Revenus · ⚪ Dépenses · toucher un mois pour voir ses opérations.</div>':'<div class="small" style="margin-top:6px">🟢 Revenus · ⚪ Dépenses</div>'}`;
+}
+function aCategoryRows(st,prev){
+  const total=st.expense||0;
+  return Object.keys(st.cats).filter(k=>st.cats[k]>0).sort((a,b)=>st.cats[b]-st.cats[a]).map(name=>{const usd=st.cats[name],p=prev?(prev.cats[name]||0):null;return {name,usd,share:total>0?Math.round(usd/total*1000)/10:0,prev:p,diff:p===null?null:usd-p}});
+}
+function aCategoryLegend(cats,prev,cur,prevLabel){
+  if(!cats.length)return '<div class="empty">Aucune dépense sur cette période.</div>';
+  const total=cats.reduce((s,c)=>s+c.usd,0);let acc=0;
+  const stops=cats.map((c,i)=>{const a=acc/total*360;acc+=c.usd;const b=acc/total*360;return `${AP_COLORS[i%AP_COLORS.length]} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`}).join(',');
+  const legend=cats.map((c,i)=>{let cmp='';if(prev&&c.prev!==null){if(c.prev===0)cmp=' · nouveau';else if(Math.abs(c.diff)>0.005){const pct=Math.round(c.diff/Math.abs(c.prev)*100);cmp=' · '+(pct>0?'+':'')+pct+' % vs '+prevLabel}}const color=AP_COLORS[i%AP_COLORS.length];return `<button class="leg" onclick="drillAnalytics('category',this.dataset.value)" data-value="${escapeHTML(c.name)}"><span class="dot" style="background:${color}"></span><span class="grow"><span class="nm">${escapeHTML(c.name)}</span><span class="sub">${escapeHTML(fmt(fromUSD(c.usd,cur),cur))} · ${aPct(c.share)}${escapeHTML(cmp)}</span></span></button>`}).join('');
+  return `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${stops})"><div class="donut-hole"><b>${escapeHTML(fmt(fromUSD(total,cur),cur))}</b><span>Dépenses</span></div></div><div class="legend">${legend}</div></div>`;
+}
+function aStat(lbl,val){return `<div class="statbox"><div class="lbl">${escapeHTML(lbl)}</div><div class="val">${val}</div></div>`}
+function aBudgetRows(bs,monthStats){
+  if(!bs.length)return '';
+  return bs.map(b=>{const spentUSD=monthStats.cats[b.category]||0,budgetUSD=toUSD(Number(b.amount)||0,b.currency),spent=fromUSD(spentUSD,b.currency),pct=Math.round(spent/Math.max(1,toUSD(Number(b.amount)||0,b.currency))*100),left=(Number(b.amount)||0)-spent;const color=pct>=100?'#ff5c5c':pct>=80?'#ffb020':'#00d54b';return `<div class="arow"><div class="atop"><span>${escapeHTML(b.category)}</span><b>${pct}%</b></div><div class="abar"><div style="width:${Math.min(100,Math.max(0,pct))}%;background:${color}"></div></div><div class="asub"><span>${escapeHTML(fmt(spent,b.currency))} / ${escapeHTML(fmt(Number(b.amount)||0,b.currency))}</span><span>${left>=0?'Reste '+escapeHTML(fmt(left,b.currency)):'Dépassé de '+escapeHTML(fmt(-left,b.currency))}</span></div></div>`}).join('');
+}
+function aAccountsRows(clickable){
+  const accounts=profileAccounts().map(a=>({a,bal:accountBalance(a),usd:accountValueUSD(a)}));
+  if(!accounts.length)return '<div class="empty">Aucun compte.</div>';
+  const total=Math.max(0,accounts.reduce((s,x)=>s+Math.max(0,x.usd),0));
+  return accounts.sort((a,b)=>b.usd-a.usd).map(x=>{const pct=total>0?Math.round(Math.max(0,x.usd)/total*1000)/10:0;const inner=`<div class="atop"><span>${escapeHTML(x.a.name)}</span><b>${escapeHTML(fmt(x.bal,x.a.currency))}</b></div><div class="abar"><div style="width:${Math.min(100,pct)}%;background:${x.usd<0?'#ff5c5c':'#00d54b'}"></div></div><div class="asub"><span>${escapeHTML(x.a.currency)}${x.a.activity?' · '+escapeHTML(x.a.activity):''}</span><span>${aPct(pct)} des actifs</span></div>`;return clickable?`<button class="arow abtn" onclick="drillAnalytics('account','${x.a.id}')">${inner}</button>`:`<div class="arow">${inner}</div>`}).join('');
+}
+function aTopMerchants(st,cur){
+  const map={};st.entries.filter(e=>e.kind==='expense').forEach(e=>{const k=String(e.description||'').trim()||e.category||'Autre';if(!map[k])map[k]={name:k,usd:0,count:0};map[k].usd+=toUSD(e.amount,e.currency||'USD',e.fxRate);map[k].count++});
+  const arr=Object.values(map).sort((a,b)=>b.usd-a.usd).slice(0,5),total=st.expense||0;
+  if(!arr.length)return '<div class="empty">Aucune dépense sur cette période.</div>';
+  return arr.map(x=>`<button class="arow abtn" onclick="drillAnalytics('merchant',this.dataset.value)" data-value="${escapeHTML(x.name)}"><div class="atop"><span>${escapeHTML(x.name)}</span><b>${escapeHTML(fmt(fromUSD(x.usd,cur),cur))}</b></div><div class="abar"><div style="width:${total>0?Math.round(x.usd/total*100):0}%;background:#9aa0a6"></div></div><div class="asub"><span>${x.count} opération(s)</span><span>${aPct(total>0?x.usd/total*100:0)} des dépenses</span></div></button>`).join('');
+}
+function aDebtInfo(){
+  const ds=state.debts.filter(d=>d.profileId===state.activeProfileId&&d.status!=='paid');
+  const liabilitiesUsd=ds.filter(d=>d.kind==='borrowed').reduce((s,d)=>s+toUSD(d.remaining,d.currency),0);
+  const receivablesUsd=ds.filter(d=>d.kind!=='borrowed').reduce((s,d)=>s+toUSD(d.remaining,d.currency),0);
+  const assets=currentTotals().assets,ratio=assets>0?liabilitiesUsd/assets*100:null;
+  const ms=aPeriodStats(aMonthRange());
+  const repaid=ms.entries.filter(e=>['Dette','Remboursement'].includes(e.category||'')).reduce((s,e)=>s+toUSD(e.amount,e.currency||'USD',e.fxRate),0);
+  const today=aParse(localDay());
+  const upcoming=ds.filter(d=>d.dueDate).map(d=>({d,days:Math.round((aParse(d.dueDate)-today)/86400000)})).sort((a,b)=>a.days-b.days).slice(0,6);
+  return {ds,liabilitiesUsd,receivablesUsd,ratio,repaid,upcoming};
+}
+function aDebtUpcomingHTML(info,cur){
+  if(!info.upcoming.length)return '<div class="small">Aucune échéance proche enregistrée.</div>';
+  return info.upcoming.map(x=>{const d=x.d;const when=x.days<0?'En retard de '+Math.abs(x.days)+' j':x.days===0?'Aujourd’hui':'Dans '+x.days+' j';return `<div class="arow"><div class="atop"><span>${escapeHTML(d.person||'')} · ${d.kind==='borrowed'?'Dette':'Créance'}</span><b style="color:${x.days<=3?'#ff5c5c':'#fff'}">${escapeHTML(fmt(fromUSD(toUSD(d.remaining,d.currency),cur),cur))}</b></div><div class="asub"><span>${escapeHTML(String(d.dueDate))}</span><span>${when}</span></div></div>`}).join('');
+}
+function aInsights(r,st,pst,period){
+  const cur=activeCurrency(),out=[];
+  if(st.income>0){const s=st.saving;out.push(`<div class="insight"><span>💡</span><div><b>Taux d’épargne : ${aPct(s)}</b> — ${s>=20?'bonne dynamique':s>=10?'à renforcer':'faible'}. Objectif conseillé : 20 %.</div></div>`)}
+  else out.push(`<div class="insight"><span>💡</span><div><b>Aucun revenu enregistré</b> sur ${aPeriodWord(period)}.</div></div>`);
+  if(st.income>0||st.expense>0)out.push(`<div class="insight"><span>↔️</span><div>${st.net>=0?'Excédent':'Déficit'} de <b>${escapeHTML(fmt(fromUSD(Math.abs(st.net),cur),cur))}</b> sur ${aPeriodWord(period)}.</div></div>`);
+  if(pst){const changes=[];Object.keys({...st.cats,...pst.cats}).forEach(name=>{const a=st.cats[name]||0,b=pst.cats[name]||0;if(b>0&&a>b*1.02)changes.push({name,pct:Math.round((a-b)/b*100),diff:a-b})});changes.sort((a,b)=>b.diff-a.diff);if(changes.length){const c=changes[0];out.push(`<div class="insight"><span>📈</span><div><b>${escapeHTML(c.name)}</b> : +${c.pct} % vs ${escapeHTML(r.prevLabel)} (+${escapeHTML(fmt(fromUSD(c.diff,cur),cur))}).</div></div>`)}else if(st.expense>0)out.push(`<div class="insight"><span>✅</span><div>Aucune hausse notable par catégorie vs ${escapeHTML(r.prevLabel)}.</div></div>`)}
+  const es=st.entries.filter(e=>e.kind==='expense');
+  if(es.length){const big=es.slice().sort((a,b)=>toUSD(b.amount,b.currency||'USD',b.fxRate)-toUSD(a.amount,a.currency||'USD',a.fxRate))[0];out.push(`<div class="insight"><span>🔎</span><div>Plus grosse dépense : <b>${escapeHTML(big.description||big.category||'Dépense')}</b> — ${escapeHTML(fmt(big.amount,big.currency||'USD'))}.</div></div>`)}
+  const bs=state.budgets.filter(b=>b.profileId===state.activeProfileId);
+  if(bs.length){const ms=aPeriodStats(aMonthRange());const over=bs.filter(b=>((ms.cats[b.category]||0)>toUSD(Number(b.amount)||0,b.currency)));if(over.length)out.push(`<div class="insight"><span>⚠️</span><div>Budget dépassé : <b>${escapeHTML(over.map(b=>b.category).join(', '))}</b>.</div></div>`)}
+  if(st.expense>0){const pct=Math.round(st.fixed/st.expense*100);out.push(`<div class="insight"><span>🏠</span><div><b>${pct} %</b> de vos dépenses sont fixes.</div></div>`)}
+  return out.slice(0,6).join('')||'<div class="empty">Ajoutez des opérations pour voir les conseils.</div>';
+}
+function setAnalyticsPeriod(p){analyticsPeriod=p;analyticsDrill=null;renderAnalytics()}
+function drillAnalytics(kind,value){analyticsDrill={kind,value};renderAnalytics();setTimeout(()=>{const el=$('analyticsDetail');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+function renderAnalyticsDetail(){
+  const host=$('analyticsDetail');if(!host)return;
+  if(!analyticsDrill){host.innerHTML='';return}
+  const cur=activeCurrency(),r=analyticsRange();let es=[],title='';
+  if(analyticsDrill.kind==='month'){const key=analyticsDrill.value;es=profileEntries().filter(e=>!e.deletedAt&&String(e.date||'').startsWith(key));const d=aParse(key+'-01');title='Opérations · '+d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}
+  else if(analyticsDrill.kind==='account'){const a=state.accounts.find(x=>x.id===analyticsDrill.value);es=profileEntries().filter(e=>!e.deletedAt&&e.accountId===analyticsDrill.value&&e.date>=r.start&&e.date<=r.end);title='Opérations · '+(a?.name||'Compte')}
+  else if(analyticsDrill.kind==='category'){es=profileEntries().filter(e=>!e.deletedAt&&e.kind==='expense'&&e.date>=r.start&&e.date<=r.end&&(e.category||'Autre')===analyticsDrill.value);title='Dépenses · '+analyticsDrill.value}
+  else if(analyticsDrill.kind==='merchant'){es=profileEntries().filter(e=>!e.deletedAt&&e.kind==='expense'&&e.date>=r.start&&e.date<=r.end&&(String(e.description||'').trim()||e.category||'Autre')===analyticsDrill.value);title='Dépenses · '+analyticsDrill.value}
+  es.sort((a,b)=>new Date(b.date+'T12:00:00')-new Date(a.date+'T12:00:00')||new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  const rows=es.slice(0,100).map(e=>{const a=state.accounts.find(x=>x.id===e.accountId);return `<div class="item"><div><div class="item-title">${escapeHTML(e.description||e.category||e.kind)}</div><div class="item-sub">${escapeHTML(String(e.date||''))} · ${escapeHTML(e.category||'')}${a?' · '+escapeHTML(a.name):''}</div></div><b style="color:${e.kind==='income'?'var(--green)':'#fff'}">${e.kind==='income'?'+':'-'}${escapeHTML(fmt(e.amount,e.currency||'USD'))}</b></div>`}).join('');
+  host.innerHTML=`<div class="section-head"><h2>${escapeHTML(title)}</h2><button class="btn" onclick="analyticsDrill=null;renderAnalytics()">Fermer</button></div><div class="card"><div class="small" style="margin-bottom:4px">${es.length} opération(s)${es.length>100?' · 100 premières affichées':''}</div><div class="list">${rows||'<div class="empty">Aucune opération sur cette période.</div>'}</div></div>`;
+}
+function renderAnalytics(){
+  if(!$('analyticsKpis'))return;
+  const cur=activeCurrency(),r=analyticsRange(),st=aPeriodStats(r),prev=r.prevStart?aPeriodStats({start:r.prevStart,end:r.prevEnd}):null;
+  $('analyticsPeriods').innerHTML=Object.keys(AP_LABELS).map(k=>`<button class="pchip ${analyticsPeriod===k?'active':''}" onclick="setAnalyticsPeriod('${k}')">${AP_LABELS[k]}</button>`).join('');
+  $('analyticsRangeLabel').textContent=aRangeLabel(r,analyticsPeriod)+(prev?' · comparé à '+r.prevLabel:'');
+  const savingTxt=st.saving==null?'—':aPct(st.saving);
+  const savingDelta=st.saving!=null&&prev&&prev.saving!=null?aDelta(st.saving,prev.saving,true,'points',cur,'vs '+r.prevLabel):'<div class="delta flat">Objectif conseillé : 20 %</div>';
+  $('analyticsKpis').innerHTML=`<div class="card"><div class="metric-label">Revenus · ${aPeriodWord(analyticsPeriod)}</div><div class="metric positive">${fmt(fromUSD(st.income,cur),cur)}</div>${prev?aDelta(st.income,prev.income,true,'money',cur,'vs '+r.prevLabel):''}</div><div class="card"><div class="metric-label">Dépenses · ${aPeriodWord(analyticsPeriod)}</div><div class="metric">${fmt(fromUSD(st.expense,cur),cur)}</div>${prev?aDelta(st.expense,prev.expense,false,'money',cur,'vs '+r.prevLabel):''}</div><div class="card"><div class="metric-label">Flux net</div><div class="metric" style="color:${st.net>=0?'var(--green)':'var(--red)'}">${fmt(fromUSD(st.net,cur),cur)}</div>${prev?aDelta(st.net,prev.net,true,'money',cur,'vs '+r.prevLabel):''}</div><div class="card"><div class="metric-label">Taux d’épargne</div><div class="metric gold">${savingTxt}</div>${savingDelta}</div>`;
+  const nw=aNetWorthSeries(analyticsPeriod),nwLast=nw.length?nw[nw.length-1].value:0;
+  const nwPeriod=analyticsPeriod==='week'?'8 dernières semaines':(analyticsPeriod==='m12'||analyticsPeriod==='all'?'12 derniers mois':'6 derniers mois');
+  $('netWorthCaption').textContent=nwPeriod+' · aujourd’hui '+fmt(fromUSD(aNetWorthAt(localDay()),cur),cur);
+  $('netWorthChart').innerHTML=aLineSVG(nw);
+  const cats=aCategoryRows(st,prev);
+  $('categoryCaption').textContent='Sur '+aPeriodWord(analyticsPeriod);
+  $('categoryDonut').innerHTML=aCategoryLegend(cats,prev,cur,r.prevLabel);
+  const series=aMonthlySeries(12);
+  $('incomeExpenseChart').innerHTML=aBarsSVG(series,true);
+  const avgI=series.reduce((s,m)=>s+m.income,0)/12,avgE=series.reduce((s,m)=>s+m.expense,0)/12;
+  const best=series.slice().sort((a,b)=>b.net-a.net)[0],worst=series.slice().sort((a,b)=>b.expense-a.expense)[0];
+  $('incomeExpenseStats').innerHTML=[aStat('Revenus moyens / mois',fmt(fromUSD(avgI,cur),cur)),aStat('Dépenses moyennes / mois',fmt(fromUSD(avgE,cur),cur)),aStat('Meilleur mois (net)',escapeHTML(best.label)+' · '+fmt(fromUSD(best.net,cur),cur)),aStat('Mois le plus dépensier',escapeHTML(worst.label)+' · '+fmt(fromUSD(worst.expense,cur),cur))].join('');
+  const now=new Date();let paceTotal,paceAvg,paceProj,paceRemain,paceTitle,paceProjLbl;
+  if(analyticsPeriod==='week'){const ws=aPeriodStats({start:localDay(aStartOfWeek(now)),end:localDay(aEndOfWeek(now))});const elapsed=Math.min(7,Math.max(1,Math.floor((aParse(localDay(now))-aStartOfWeek(now))/86400000)+1));paceTotal=ws.expense;paceAvg=paceTotal/elapsed;paceProj=paceAvg*7;paceRemain=Math.max(0,7-elapsed);paceTitle='Rythme hebdomadaire';paceProjLbl='Projection fin de semaine';}
+  else{const ms=aPeriodStats(aMonthRange());const day=now.getDate(),dim=aEndOfMonth(now).getDate();paceTotal=ms.expense;paceAvg=paceTotal/day;paceProj=paceAvg*dim;paceRemain=Math.max(0,dim-day);paceTitle='Rythme mensuel';paceProjLbl='Projection fin de mois';}
+  $('paceTitle').textContent=paceTitle;
+  $('paceStats').innerHTML=[aStat(analyticsPeriod==='week'?'Dépensé cette semaine':'Dépensé ce mois',fmt(fromUSD(paceTotal,cur),cur)),aStat('Moyenne / jour',fmt(fromUSD(paceAvg,cur),cur)),aStat(paceProjLbl,fmt(fromUSD(paceProj,cur),cur)),aStat('Jours restants',String(paceRemain))].join('');
+  const bs=state.budgets.filter(b=>b.profileId===state.activeProfileId),ms=aPeriodStats(aMonthRange());
+  $('budgetAnalysisSection').style.display=bs.length?'':'none';
+  $('budgetAnalysis').innerHTML=bs.length?aBudgetRows(bs,ms):'';
+  $('accountStats').innerHTML=aAccountsRows(true);
+  if(st.expense>0){const fp=Math.round(st.fixed/st.expense*100),vp=100-fp;$('fixedVariable').innerHTML=`<div class="atop"><span>Répartition de ${escapeHTML(fmt(fromUSD(st.expense,cur),cur))}</span><span class="small">${fp}% fixe · ${vp}% variable</span></div><div class="stackbar"><div style="width:${fp}%;background:#4c9aff"></div><div style="width:${vp}%;background:#00d54b"></div></div><div class="legendRow"><span><i class="dot" style="background:#4c9aff;display:inline-block;margin-right:4px;vertical-align:middle"></i>Fixes ${escapeHTML(fmt(fromUSD(st.fixed,cur),cur))}</span><span><i class="dot" style="background:#00d54b;display:inline-block;margin-right:4px;vertical-align:middle"></i>Variables ${escapeHTML(fmt(fromUSD(st.variable,cur),cur))}</span></div>`}else $('fixedVariable').innerHTML='<div class="empty">Aucune dépense sur cette période.</div>';
+  const rec=state.recurring.filter(r=>r.profileId===state.activeProfileId).map(r=>({name:r.name,amount:r.amount,currency:r.currency,day:r.day,usd:toUSD(r.amount,r.currency)})).sort((a,b)=>b.usd-a.usd).slice(0,3);
+  $('recurringTop').innerHTML=rec.length?'<div class="small" style="margin-bottom:4px">Charges récurrentes les plus élevées</div>'+rec.map(r=>`<div class="arow"><div class="atop"><span>${escapeHTML(r.name||'Dépense récurrente')}</span><b>${escapeHTML(fmt(r.amount,r.currency))}</b></div><div class="asub"><span>Le ${escapeHTML(String(r.day||''))} du mois</span><span>mensuel</span></div></div>`).join(''):'';
+  $('topMerchants').innerHTML=aTopMerchants(st,cur);
+  const debt=aDebtInfo();
+  $('debtStats').innerHTML=[aStat('Dettes restantes',fmt(fromUSD(debt.liabilitiesUsd,cur),cur)),aStat('Créances à recevoir',fmt(fromUSD(debt.receivablesUsd,cur),cur)),aStat('Ratio dettes / actifs',debt.ratio==null?'—':aPct(debt.ratio)),aStat('Remboursements ce mois',fmt(fromUSD(debt.repaid,cur),cur))].join('');
+  $('debtUpcoming').innerHTML=aDebtUpcomingHTML(debt,cur);
+  $('insightsList').innerHTML=aInsights(r,st,prev,analyticsPeriod);
+  renderAnalyticsDetail();
+}
+function openAnalyticsReport(){
+  const r=analyticsRange('month'),st=aPeriodStats(r),prev=aPeriodStats({start:r.prevStart,end:r.prevEnd}),cur=activeCurrency(),cats=aCategoryRows(st,prev),series=aMonthlySeries(12),pts=aNetWorthSeries('month'),debt=aDebtInfo(),bs=state.budgets.filter(b=>b.profileId===state.activeProfileId),ms=aPeriodStats(aMonthRange());
+  const catsHtml=cats.length?cats.map((c,i)=>`<div class="arow"><div class="atop"><span>${escapeHTML(c.name)}</span><b>${escapeHTML(fmt(fromUSD(c.usd,cur),cur))} · ${aPct(c.share)}</b></div><div class="abar"><div style="width:${c.share}%;background:${AP_COLORS[i%AP_COLORS.length]}"></div></div><div class="asub"><span>${c.prev===null?'':(c.prev===0?'Nouveau':(c.diff>0?'+':'')+Math.round(c.diff/Math.max(1,c.prev)*100)+' % vs mois précédent')}</span></div></div>`).join(''):'<div class="empty">Aucune dépense ce mois.</div>';
+  const html=`<div class="report-actions"><button class="btn primary" onclick="printAnalyticsReport()">Imprimer / Enregistrer en PDF</button><button class="btn" onclick="closeAnalyticsReport()">Fermer</button></div><div class="report-brand">MONETA</div><h1>Rapport mensuel</h1><div class="small">${escapeHTML(aRangeLabel(r,'month'))} · ${escapeHTML(activeProfile().name)} · généré le ${new Date().toLocaleDateString('fr-FR')}</div><div class="grid" style="margin-top:14px"><div class="card"><div class="metric-label">Revenus</div><div class="metric positive">${fmt(fromUSD(st.income,cur),cur)}</div>${aDelta(st.income,prev.income,true,'money',cur,'vs mois précédent')}</div><div class="card"><div class="metric-label">Dépenses</div><div class="metric">${fmt(fromUSD(st.expense,cur),cur)}</div>${aDelta(st.expense,prev.expense,false,'money',cur,'vs mois précédent')}</div><div class="card"><div class="metric-label">Flux net</div><div class="metric">${fmt(fromUSD(st.net,cur),cur)}</div></div><div class="card"><div class="metric-label">Taux d’épargne</div><div class="metric gold">${st.saving==null?'—':aPct(st.saving)}</div></div></div><div class="report-section"><h2>Évolution du patrimoine net · 6 mois</h2>${aLineSVG(pts)}</div><div class="report-section"><h2>Revenus / dépenses · 12 mois</h2>${aBarsSVG(series,false)}</div><div class="report-section"><h2>Dépenses par catégorie</h2>${catsHtml}</div>${bs.length?`<div class="report-section"><h2>Budget vs réel · mois en cours</h2>${aBudgetRows(bs,ms)}</div>`:''}<div class="report-section"><h2>Répartition des comptes</h2>${aAccountsRows(false)}</div><div class="report-section"><h2>Dettes et emprunts</h2><div class="grid"><div class="statbox"><div class="lbl">Dettes restantes</div><div class="val">${escapeHTML(fmt(fromUSD(debt.liabilitiesUsd,cur),cur))}</div></div><div class="statbox"><div class="lbl">Créances à recevoir</div><div class="val">${escapeHTML(fmt(fromUSD(debt.receivablesUsd,cur),cur))}</div></div><div class="statbox"><div class="lbl">Ratio dettes / actifs</div><div class="val">${debt.ratio==null?'—':aPct(debt.ratio)}</div></div><div class="statbox"><div class="lbl">Remboursements ce mois</div><div class="val">${escapeHTML(fmt(fromUSD(debt.repaid,cur),cur))}</div></div></div><div style="margin-top:8px">${aDebtUpcomingHTML(debt,cur)}</div></div><div class="report-section"><h2>Lecture automatique</h2>${aInsights(r,st,prev,'month')}</div>`;
+  $('reportSheet').innerHTML=html;$('printReport').classList.add('open');
+}
+function closeAnalyticsReport(){const el=$('printReport');if(el)el.classList.remove('open')}
+function printAnalyticsReport(){try{window.print()}catch(e){alert('Impression indisponible. Utilisez Partager > Imprimer depuis Safari.')}}
+
 function renderSettings(){const bs=state.budgets.filter(b=>b.profileId===state.activeProfileId);$('budgetList').innerHTML=bs.map(b=>{const spent=profileEntries().filter(e=>e.kind==='expense'&&e.category===b.category&&String(e.date).startsWith(localDay().slice(0,7))).reduce((s,e)=>s+toUSD(e.amount,e.currency||'USD',e.fxRate),0);const pct=Math.round(spent/Math.max(1,toUSD(b.amount,b.currency))*100);return `<div class="item"><div><div class="item-title">${escapeHTML(b.category)}</div><div class="item-sub">${fmt(fromUSD(spent,b.currency),b.currency)} / ${fmt(b.amount,b.currency)} · ${pct}%</div><div style="height:5px;background:#1f1f1f;margin-top:7px;border-radius:4px"><div style="height:5px;width:${Math.min(100,pct)}%;background:${pct>=100?'#ff5c5c':'#00d54b'};border-radius:4px"></div></div><div class="btnrow" style="margin-top:7px"><button class="btn" onclick="editBudget('${b.id}')">Modifier</button><button class="btn danger" onclick="deleteBudget('${b.id}')">Supprimer</button></div></div><span class="pill">${pct>=100?'Dépassé':pct>=80?'Attention':'En cours'}</span></div>`}).join('')||'<div class="empty">Aucun budget défini.</div>';const ds=state.debts.filter(d=>d.profileId===state.activeProfileId);$('debtList').innerHTML=ds.map(d=>`<div class="item"><div><div class="item-title">${escapeHTML(d.person)} · ${d.kind==='borrowed'?'Dette':'Créance'}</div><div class="item-sub">${d.dueDate?'Échéance : '+d.dueDate:'Sans échéance'} · Restant : ${fmt(d.remaining,d.currency)}</div><div class="btnrow" style="margin-top:7px"><button class="btn" onclick="repayDebt('${d.id}')">Remboursement</button><button class="btn danger" onclick="closeDebt('${d.id}')">Clôturer</button></div></div><b>${fmt(d.amount,d.currency)}</b></div>`).join('')||'<div class="empty">Aucune dette ou créance enregistrée.</div>';const rs=state.recurring.filter(r=>r.profileId===state.activeProfileId);if($('recurringList'))$('recurringList').innerHTML=rs.map(r=>`<div class="item"><div><div class="item-title">${escapeHTML(r.name)}</div><div class="item-sub">Le ${r.day} du mois · ${fmt(r.amount,r.currency)} · ${escapeHTML(r.category||'')}</div><div class="btnrow" style="margin-top:7px"><button class="btn" onclick="editRecurring('${r.id}')">Modifier</button><button class="btn danger" onclick="deleteRecurring('${r.id}')">Supprimer</button></div></div></div>`).join('')||'<div class="empty">Aucune dépense récurrente.</div>';if($('backupInfo')){const lb=state.settings.lastBackup;$('backupInfo').textContent=lb?'Dernière sauvegarde locale : '+new Date(lb).toLocaleString('fr-FR')+(Date.now()-new Date(lb).getTime()>7*86400000?' — à refaire.':' — à jour.')+' · fichier unique MONETA-sauvegarde.json':'Aucune sauvegarde locale exportée. Le fichier unique sera MONETA-sauvegarde.json : choisissez « Remplacer » dans Fichiers.';}$('budgetsSection').style.display=bs.length?'':'none';$('recurringSection').style.display=rs.length?'':'none';$('debtsSection').style.display=ds.length?'':'none';renderGoals();$('goalsSection').style.display=state.goals.filter(g=>g.profileId===state.activeProfileId&&!g.archived).length?'':'none';updateFaceUI();updateGithubUI()}
 function editBudget(id){const b=state.budgets.find(x=>x.id===id);if(b)openForm('budget',b)}
 async function deleteBudget(id){if(!confirm('Supprimer ce budget ?'))return;state.budgets=state.budgets.filter(b=>b.id!==id);await persist();renderSettings()}
