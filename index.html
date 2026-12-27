@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MONETA"><meta name="description" content="MONETA 3.0 — gestion financière multidevise, profils et analyses."><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192-v3.png"><link rel="icon" type="image/png" href="icon-192-v3.png"><title>MONETA 3.0</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MONETA"><meta name="description" content="MONETA 4.0 — gestion financière multidevise, profils et analyses, en français, anglais et espagnol."><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192-v3.png"><link rel="icon" type="image/png" href="icon-192-v3.png"><title>MONETA 4.0</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--panel:#0e0e0e;--panel2:#181818;--line:#202020;--text:#fff;--muted:#8d8d8d;--gold:#00d54b;--green:#00d54b;--red:#ff5c5c;--blue:#4c9aff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -223,7 +223,7 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 <div class="card">
 <div class="field"><label>Devise d'affichage</label><select id="displayCurrency" onchange="changeDisplayCurrency(this.value)"><option>USD</option><option>HTG</option><option>EUR</option></select></div>
 <div class="field"><label>Affichage du patrimoine</label><select id="wealthMode" onchange="changeWealthMode(this.value)"><option value="single">Devise de référence convertie</option><option value="separate">Soldes séparés par devise</option></select></div>
-<div class="field"><label>Langue</label><select disabled><option>Français (version actuelle)</option></select><div class="small">Anglais et espagnol prévus dans une prochaine étape.</div></div>
+<div class="field"><label>Langue</label><select id="languageSelect" data-i18n-skip onchange="changeLanguage(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select><div class="small">Langue de l'application.</div></div>
 </div>
 </div>
 </details>
@@ -275,8 +275,8 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 </div>
 </details>
 
-<div class="notice">MONETA 3.0 fonctionne localement et hors connexion. La sauvegarde GitHub chiffrée est incluse. La synchronisation multi-appareils automatique, le partage de profils, les paiements Premium et les connexions bancaires nécessitent un backend qui n'est pas inclus dans cet hébergement GitHub Pages.</div>
-<div class="small" id="appVersion" style="text-align:center;margin-top:14px">MONETA 3.0 · beta29</div>
+<div class="notice">MONETA 4.0 fonctionne localement et hors connexion. La sauvegarde GitHub chiffrée est incluse. La synchronisation multi-appareils automatique, le partage de profils, les paiements Premium et les connexions bancaires nécessitent un backend qui n'est pas inclus dans cet hébergement GitHub Pages.</div>
+<div class="small" id="appVersion" style="text-align:center;margin-top:14px">MONETA 4.0 · beta30</div>
 </section>
 </main>
 <nav class="tabs"><button class="active" data-view="home" onclick="showView('home')"><span class="icwrap" data-ico="home"></span>Accueil</button><button data-view="accounts" onclick="showView('accounts')"><span class="icwrap" data-ico="wallet"></span>Comptes</button><button data-view="activities" onclick="showView('activities')"><span class="icwrap" data-ico="activity"></span>Activités</button><button data-view="analytics" onclick="showView('analytics')"><span class="icwrap" data-ico="analytics"></span>Analyses</button><button data-view="settings" onclick="showView('settings')"><span class="icwrap" data-ico="settings"></span>Réglages</button></nav>
@@ -285,4 +285,4 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 <div class="modal" id="accountDetailModal" onclick="if(event.target===this)closeAccountDetail()"><div class="sheet"><div class="sheethead"><h2 id="accountDetailTitle">Compte</h2><button class="close" onclick="closeAccountDetail()">×</button></div><div id="accountDetailBody"></div></div></div>
 <div class="lockscreen" id="lockscreen"><div class="lockbox"><div class="brand"><img src="icon-192-v3.png" alt=""><span>MONETA</span></div><p class="muted">APPLICATION VERROUILLÉE</p><div class="field"><input id="unlockPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"></div><button class="btn primary" onclick="unlockApp()">Déverrouiller avec le PIN</button><button class="btn hidden" id="faceUnlockBtn" style="margin-top:9px" onclick="unlockWithFace()">Déverrouiller avec Face ID</button><p class="small" id="unlockError"></p></div></div>
 <div id="printReport" class="report-overlay" onclick="if(event.target===this)closeAnalyticsReport()"><div class="report-sheet" id="reportSheet"></div></div>
-<script src="app.js?v=28"></script></body></html>
+<script src="app.js?v=29"></script></body></html>
