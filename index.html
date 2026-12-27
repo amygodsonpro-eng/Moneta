@@ -183,7 +183,7 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 .card.wide{grid-column:1/-1}.netneg{color:var(--red)}.recent-day{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:650;margin:3px 3px 0}.recent-day:first-child{margin-top:0}
 .acctsum{display:flex;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}.acctsum .lbl{display:block;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:650}.acctsum .big{display:block;font-size:20px;font-weight:750;margin-top:5px}.acctsum .vals{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;margin-top:5px;font-size:13px;font-weight:650}.acctsum .vals b{white-space:nowrap}.acctgroup{margin-bottom:16px}.acctgroup:last-child{margin-bottom:0}.acctgrouphead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 3px 7px;color:var(--muted);font-size:10.5px;font-weight:650;letter-spacing:.3px}.acctgrouphead b{color:#bbb;font-weight:600;text-align:right}.acctbal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}.acctbal span{display:block;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:650}.acctbal b{display:block;font-size:24px;margin-top:6px;font-weight:750}
 
-/* beta29 — Réglages allégés en 4 cartes repliables */
+/* Réglages allégés en 4 cartes repliables */
 .settings-group{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
 .settings-group[open]{border-color:#0f4a24}
 .settings-summary{display:flex;align-items:center;gap:12px;padding:15px 16px;cursor:pointer;list-style:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -202,11 +202,55 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 .settings-body .section-head{margin:16px 2px 9px}
 .settings-body .section-head h2{font-size:14px}
 .settings-body .profilebar{margin-top:0}
+/* MONETA 4.0 — finitions : saisie éclair, priorité, sauvegarde, grands caractères */
+.top-actions{display:flex;align-items:center;gap:8px}
+.eyebtn{width:34px;height:34px;border-radius:50%;background:#0c0c0c;border:1px solid #1f3a28;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 auto}
+.eyebtn .icwrap{display:flex;align-items:center;justify-content:center;width:18px;height:18px;font-size:0}
+.eyebtn.active{color:var(--gold);border-color:#0f4a24}
+.fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--gold);color:#001b0a;border:0;font-size:30px;font-weight:800;line-height:1;box-shadow:0 8px 24px rgba(0,213,75,.32);z-index:8;display:flex;align-items:center;justify-content:center;padding-bottom:4px}
+@media print{.fab,.eyebtn{display:none!important}}
+.priority{margin:12px 0 4px;padding:14px 16px;background:linear-gradient(145deg,#101a13,#0b0b0b);border-color:#143521}
+.priority-row{display:flex;align-items:center;gap:11px}
+.priority-sep{margin-top:12px;padding-top:12px;border-top:1px solid #1c1c1c}
+.priority-ico{width:36px;height:36px;border-radius:50%;background:#16251b;color:var(--gold);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.priority-ico .ic{width:19px;height:19px}
+.priority-main{flex:1;min-width:0}
+.priority-kicker{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:650}
+.priority-title{font-size:15px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.priority-badge{font-size:10.5px;font-weight:700;padding:5px 8px;border-radius:99px;background:#13231a;color:var(--gold);white-space:nowrap}
+.priority-badge.soon{background:#2a2410;color:#ffd166}
+.priority-badge.late{background:#2b1515;color:var(--red)}
+.priority-bar{height:5px;background:#1f1f1f;border-radius:4px;margin-top:8px;overflow:hidden}
+.priority-bar>div{height:5px;background:var(--gold);border-radius:4px}
+.savehealth{display:flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--muted);padding:2px 4px 10px;font-size:12px;text-align:left;width:100%}
+.savehealth .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex:0 0 auto;box-shadow:0 0 0 3px #0f4a2444}
+.savehealth .dot.bad{background:var(--red);box-shadow:0 0 0 3px #ff5c5c33}
+.savehealth.bad{color:#ff9b9b}
+.quick-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.quick-tabs button{border:1px solid #252525;background:#121212;color:var(--muted);border-radius:99px;padding:9px 10px;font-size:13px;font-weight:650}
+.quick-tabs button.active{background:var(--green);color:#000;border-color:var(--green)}
+.quick-amount input{font-size:42px!important;font-weight:750!important;letter-spacing:-1px;text-align:center;padding:16px 10px!important;background:#0a0a0a!important;border-color:#1f3a28!important;font-variant-numeric:tabular-nums}
+.catchips{display:flex;flex-wrap:wrap;gap:7px}
+.catchip{display:inline-flex;align-items:center;gap:6px;border:1px solid #252525;background:#131313;color:#ddd;border-radius:99px;padding:8px 11px;font-size:12px;font-weight:600}
+.catchip .ic{width:15px;height:15px}
+.catchip.active{border-color:var(--green);background:#0c1a10;color:var(--green)}
+.quick-more{margin:2px 0 12px;background:#0f0f0f;border:1px solid #1f1f1f;border-radius:12px;padding:10px 12px}
+.quick-more summary{color:var(--muted);font-size:12px;font-weight:650;cursor:pointer}
+.quick-more[open] summary{margin-bottom:10px;color:#ddd}
+.quick-submit{width:100%;padding:14px;border-radius:14px;font-size:15px}
+body.large-text{font-size:17px}
+body.large-text .small,body.large-text .item-sub{font-size:14px}
+body.large-text .metric-label,body.large-text .field label,body.large-text .weekhead,body.large-text .recent-day,body.large-text .sg-sub{font-size:12.5px}
+body.large-text .item-title,body.large-text .sg-title{font-size:17px}
+body.large-text .metric{font-size:23px}
+body.large-text .btn,body.large-text .action,body.large-text .tabs button{font-size:13px}
+body.large-text .field input,body.large-text .field select,body.large-text .field textarea{font-size:17px}
+body.large-text .catchip{font-size:13.5px}
 </style></head>
 <body>
-<header><div class="top"><div class="brand"><img src="icon-192-v3.png" alt=""><span>MONETA</span></div><button class="profilechip" id="profileChip" onclick="editActiveProfile()" aria-label="Modifier le profil et l’avatar"><span class="avatar" id="profileAvatar"></span><span class="pname" id="profileChipName">Profil</span><span class="chev">›</span></button></div><div class="eyebrow">PATRIMOINE NET · <span id="displayCurrencyLabel">USD</span></div><div class="total" id="netWorth">0,00 $</div><div class="sub" id="headerSub">Vos finances, sous contrôle.</div></header>
+<header><div class="top"><div class="brand"><img src="icon-192-v3.png" alt=""><span>MONETA</span></div><div class="top-actions"><button class="eyebtn" id="privacyToggle" type="button" onclick="toggleHideAmounts()" aria-label="Masquer les montants"><span class="icwrap" data-ico="eye"></span></button><button class="profilechip" id="profileChip" onclick="editActiveProfile()" aria-label="Modifier le profil et l’avatar"><span class="avatar" id="profileAvatar"></span><span class="pname" id="profileChipName">Profil</span><span class="chev">›</span></button></div></div><div class="eyebrow">PATRIMOINE NET · <span id="displayCurrencyLabel">USD</span></div><div class="total" id="netWorth">0,00 $</div><div class="sub" id="headerSub">Vos finances, sous contrôle.</div></header>
 <main>
-<section id="home" class="view active"><div class="grid"><div class="card"><div class="metric-label">Entrées du mois</div><div class="metric positive" id="monthIncome">—</div></div><div class="card"><div class="metric-label">Dépenses du mois</div><div class="metric" id="monthExpense">—</div></div><div class="card wide" id="monthNetCard"><div class="metric-label">Écart du mois</div><div class="metric" id="monthNet">—</div></div><div class="card" id="debtCard" style="display:none"><div class="metric-label">Dettes suivies</div><div class="metric" id="liabilities">—</div></div></div><div class="section-head"><h2>Actions rapides</h2></div><div class="actions"><button class="action" onclick="openForm('income')"><b data-ico="plus"></b>Revenu</button><button class="action" onclick="openForm('expense')"><b data-ico="minus"></b>Dépense</button><button class="action" onclick="openForm('transfer')"><b data-ico="swap"></b>Transfert</button><button class="action" onclick="openForm('account')"><b data-ico="wallet"></b>Compte</button></div><div class="section-head"><h2>Comptes du profil</h2><button class="btn" onclick="showView('accounts')">Tout voir →</button></div><div class="list" id="dashboardAccounts"></div><div class="section-head"><h2>Activité récente</h2><button class="btn" onclick="showView('activities')">Tout voir →</button></div><div class="list" id="recentActivity"></div></section>
+<section id="home" class="view active"><div class="grid"><div class="card"><div class="metric-label">Entrées du mois</div><div class="metric positive" id="monthIncome">—</div></div><div class="card"><div class="metric-label">Dépenses du mois</div><div class="metric" id="monthExpense">—</div></div><div class="card wide" id="monthNetCard"><div class="metric-label">Écart du mois</div><div class="metric" id="monthNet">—</div></div><div class="card" id="debtCard" style="display:none"><div class="metric-label">Dettes suivies</div><div class="metric" id="liabilities">—</div></div></div><div id="priorityCard" class="priority card" style="display:none"></div><button type="button" class="savehealth" id="saveHealth" onclick="openBackupSettings()"></button><div class="section-head"><h2>Actions rapides</h2></div><div class="actions"><button class="action" onclick="openForm('income')"><b data-ico="plus"></b>Revenu</button><button class="action" onclick="openForm('expense')"><b data-ico="minus"></b>Dépense</button><button class="action" onclick="openForm('transfer')"><b data-ico="swap"></b>Transfert</button><button class="action" onclick="openForm('account')"><b data-ico="wallet"></b>Compte</button></div><div class="section-head"><h2>Comptes du profil</h2><button class="btn" onclick="showView('accounts')">Tout voir →</button></div><div class="list" id="dashboardAccounts"></div><div class="section-head"><h2>Activité récente</h2><button class="btn" onclick="showView('activities')">Tout voir →</button></div><div class="list" id="recentActivity"></div></section>
 <section id="accounts" class="view"><div class="section-head"><h2>Comptes</h2><button class="btn primary" onclick="openForm('account')">＋ Nouveau compte</button></div><div id="accountsSummary"></div><div class="btnrow" style="margin-bottom:12px"><button class="btn" onclick="openForm('transfer')" style="flex:1;padding:11px 14px;border-radius:14px;font-weight:650">⇄ Transférer</button></div><div id="allAccounts"></div></section>
 <section id="activities" class="view"><div class="section-head"><h2>Activités</h2><button class="btn primary" onclick="openForm('expense')">＋ Opération</button></div><div class="weeknav"><button class="btn" id="activityPrevWeek" onclick="shiftActivityWeek(-1)" aria-label="Semaine précédente">‹</button><div class="weeklabel" id="activityWeekLabel"></div><button class="btn" id="activityNextWeek" onclick="shiftActivityWeek(1)" aria-label="Semaine suivante">›</button></div><div class="small" id="activityRangeInfo" style="margin:2px 2px 10px"></div><div class="btnrow" style="margin-bottom:12px"><button class="btn datebtn" id="activityDateButton" onclick="openActivityDatePicker()" style="flex:1;width:auto;margin-bottom:0">📅 Choisir une période</button><button class="btn filterbtn" id="activityFilterBtn" onclick="toggleActivityFilters()" style="padding:11px 13px;border-radius:14px;font-weight:650">Filtrer</button></div><div class="acttotals" id="activityTotals"></div><div id="activityFilters" style="display:none"><div class="field"><input id="activitySearch" placeholder="Rechercher une opération…" oninput="renderActivities()"></div><div class="field"><select id="activityAccount" onchange="renderActivities()"><option value="all">Tous les comptes</option></select></div><div class="row2"><div class="field"><select id="activityType" onchange="renderActivities()"><option value="all">Tous les types</option><option value="income">Revenus</option><option value="expense">Dépenses</option><option value="transfer">Transferts</option></select></div><div class="field"><select id="activitySort" onchange="renderActivities()"><option value="new">Plus récentes</option><option value="old">Plus anciennes</option></select></div></div></div><div id="allActivities"></div></section>
 <section id="analytics" class="view"><div class="section-head"><h2>Analyses financières</h2><button class="btn" onclick="openAnalyticsReport()">Rapport PDF</button></div><div class="chiprow" id="analyticsPeriods"></div><div class="small" id="analyticsRangeLabel" style="margin:2px 2px 12px"></div><div class="grid" id="analyticsKpis"></div><div class="section-head"><h2>Évolution du patrimoine net</h2><span class="small" id="netWorthCaption"></span></div><div class="card"><div id="netWorthChart"></div></div><div class="section-head"><h2>Dépenses par catégorie</h2><span class="small" id="categoryCaption"></span></div><div class="card"><div id="categoryDonut"></div></div><div class="section-head"><h2>Revenus / dépenses · 12 mois</h2></div><div class="card"><div id="incomeExpenseChart"></div><div class="grid" id="incomeExpenseStats" style="margin-top:10px"></div></div><div class="section-head"><h2 id="paceTitle">Rythme mensuel</h2></div><div class="card"><div class="grid" id="paceStats"></div></div><div id="budgetAnalysisSection"><div class="section-head"><h2>Budget vs réel · mois en cours</h2></div><div class="card"><div id="budgetAnalysis"></div></div></div><div id="accountsAnalysisSection"><div class="section-head"><h2>Répartition des comptes</h2></div><div class="card"><div id="accountStats"></div></div></div><div id="fixedAnalysisSection"><div class="section-head"><h2>Dépenses fixes vs variables</h2></div><div class="card"><div id="fixedVariable"></div><div id="recurringTop" style="margin-top:12px"></div></div></div><div id="topAnalysisSection"><div class="section-head"><h2>Top 5 dépenses</h2></div><div class="card"><div id="topMerchants"></div></div></div><div class="section-head"><h2>Dettes et emprunts</h2></div><div class="card"><div class="grid" id="debtStats"></div><div id="debtUpcoming" style="margin-top:10px"></div></div><div class="section-head"><h2>Lecture automatique</h2></div><div class="card"><div id="insightsList"></div></div><div id="analyticsDetail"></div></section>
@@ -223,12 +267,12 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 <div class="card">
 <div class="field"><label>Devise d'affichage</label><select id="displayCurrency" onchange="changeDisplayCurrency(this.value)"><option>USD</option><option>HTG</option><option>EUR</option></select></div>
 <div class="field"><label>Affichage du patrimoine</label><select id="wealthMode" onchange="changeWealthMode(this.value)"><option value="single">Devise de référence convertie</option><option value="separate">Soldes séparés par devise</option></select></div>
-<div class="field"><label>Langue</label><select id="languageSelect" data-i18n-skip onchange="changeLanguage(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select><div class="small">Langue de l'application.</div></div>
+<div class="field"><label>Langue</label><select id="languageSelect" data-i18n-skip onchange="changeLanguage(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select><div class="small">Langue de l'application.</div></div><div class="field"><label>Taille du texte</label><select id="textSize" onchange="changeTextSize(this.value)"><option value="normal">Normal</option><option value="large">Grand</option></select></div>
 </div>
 </div>
 </details>
 
-<details class="settings-group">
+<details class="settings-group" id="settingsFinanceGroup">
 <summary class="settings-summary"><span class="sg-main"><span class="sg-title">Finance</span><span class="sg-sub">Budgets, dettes, dépenses récurrentes, objectifs</span></span><span class="sg-arrow" aria-hidden="true">›</span></summary>
 <div class="settings-body">
 <div class="grid">
@@ -239,7 +283,7 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 <button class="card" onclick="openForm('cats')">Catégories de dépenses<br><span class="small">Ajouter ou supprimer</span></button>
 <button class="card" onclick="openForm('profile')">Profils financiers<br><span class="small">Créer un espace</span></button>
 </div>
-<div id="budgetsSection"><div class="section-head"><h2>Budgets du profil</h2><button class="btn" onclick="openForm('budget')">＋ Budget</button></div><div class="list" id="budgetList"></div></div>
+<div class="card" style="margin-top:10px"><div class="item-title">Arrondi automatique</div><div class="small" style="margin-top:3px">Arrondit chaque dépense et verse la différence dans un objectif.</div><div class="field" style="margin-top:10px;margin-bottom:0"><label>Objectif d'arrondi</label><select id="roundUpGoal" onchange="changeRoundUpGoal(this.value)"></select></div><div class="split" style="margin-top:14px"><div><div class="item-title">Rappels d'échéances</div><div class="small">Notifications 3 jours avant une dette, un objectif ou une dépense récurrente.</div></div><span class="pill" id="reminderStatus">Désactivé</span></div><div class="btnrow" style="margin-top:10px"><button class="btn" id="reminderToggle" onclick="toggleReminders()">Activer les rappels</button><button class="btn hidden" id="reminderTestBtn" onclick="testReminder()">Tester</button></div><div class="small" id="reminderNote" style="margin-top:8px"></div></div><div id="budgetsSection"><div class="section-head"><h2>Budgets du profil</h2><button class="btn" onclick="openForm('budget')">＋ Budget</button></div><div class="list" id="budgetList"></div></div>
 <div id="goalsSection"><div class="section-head"><h2>Objectifs d'épargne</h2><button class="btn" onclick="openForm('goal')">＋ Ajouter</button></div><div class="list" id="settingsGoals"></div></div>
 <div id="recurringSection"><div class="section-head"><h2>Dépenses récurrentes</h2><button class="btn" onclick="openForm('recurring')">＋ Ajouter</button></div><div class="list" id="recurringList"></div></div>
 <div id="debtsSection"><div class="section-head"><h2>Dettes et créances</h2><button class="btn" onclick="openForm('debt')">＋ Ajouter</button></div><div class="list" id="debtList"></div></div>
@@ -259,13 +303,13 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 </div>
 </details>
 
-<details class="settings-group">
+<details class="settings-group" id="settingsBackupGroup">
 <summary class="settings-summary"><span class="sg-main"><span class="sg-title">Sauvegarde</span><span class="sg-sub">Export local JSON, sauvegarde GitHub chiffrée</span></span><span class="sg-arrow" aria-hidden="true">›</span></summary>
 <div class="settings-body">
 <div class="card">
 <div class="btnrow"><button class="btn primary" onclick="backupData()">Exporter sauvegarde JSON</button><button class="btn" onclick="document.getElementById('restoreFile').click()">Restaurer JSON</button><button class="btn" onclick="exportCSV()">Exporter CSV</button></div>
 <input class="hidden" id="restoreFile" type="file" accept=".json,application/json" onchange="restoreData(event)">
-<p class="small" id="backupInfo" style="margin-top:10px">Données stockées localement dans ce navigateur. Conservez une sauvegarde hors de l'appareil.</p>
+<p class="small" id="backupInfo" style="margin-top:10px">Données stockées localement dans ce navigateur. Conservez une sauvegarde hors de l'appareil.</p><p class="small savehealth" id="backupHealth" style="margin-top:8px"></p>
 </div>
 <div class="card" style="margin-top:10px">
 <div class="split"><div><div class="item-title">Sauvegarde en ligne GitHub</div><div class="small" id="ghInfo">Sauvegarde chiffrée dans un dépôt GitHub privé (Moneta-vault).</div></div><span class="pill" id="ghStatus">Désactivé</span></div>
@@ -276,13 +320,14 @@ body.report-open{overflow:hidden;overscroll-behavior:none}
 </details>
 
 <div class="notice">MONETA 4.0 fonctionne localement et hors connexion. La sauvegarde GitHub chiffrée est incluse. La synchronisation multi-appareils automatique, le partage de profils, les paiements Premium et les connexions bancaires nécessitent un backend qui n'est pas inclus dans cet hébergement GitHub Pages.</div>
-<div class="small" id="appVersion" style="text-align:center;margin-top:14px">MONETA 4.0 · beta30</div>
+<div class="small" id="appVersion" style="text-align:center;margin-top:14px">MONETA 4.0</div>
 </section>
 </main>
+<button class="fab" id="quickFab" type="button" onclick="openQuickEntry('expense')" aria-label="Saisie éclair">＋</button>
 <nav class="tabs"><button class="active" data-view="home" onclick="showView('home')"><span class="icwrap" data-ico="home"></span>Accueil</button><button data-view="accounts" onclick="showView('accounts')"><span class="icwrap" data-ico="wallet"></span>Comptes</button><button data-view="activities" onclick="showView('activities')"><span class="icwrap" data-ico="activity"></span>Activités</button><button data-view="analytics" onclick="showView('analytics')"><span class="icwrap" data-ico="analytics"></span>Analyses</button><button data-view="settings" onclick="showView('settings')"><span class="icwrap" data-ico="settings"></span>Réglages</button></nav>
 <div class="modal" id="modal" onclick="if(event.target===this)closeForm()"><div class="sheet"><div class="sheethead"><h2 id="formTitle">Nouvelle opération</h2><button class="close" onclick="closeForm()">×</button></div><form id="entryForm" onsubmit="submitForm(event)"></form></div></div>
 <div class="modal" id="activityDateModal" onclick="if(event.target===this)closeActivityDatePicker()"><div class="sheet"><div class="sheethead"><h2>Choisir une période</h2><button class="close" onclick="closeActivityDatePicker()">×</button></div><div class="small" style="margin:-2px 2px 7px;font-weight:650">ACCÈS RAPIDE</div><div class="quickperiods"><button class="btn" onclick="applyActivityQuick('week')">Cette semaine</button><button class="btn" onclick="applyActivityQuick('lastweek')">Semaine dernière</button><button class="btn" onclick="applyActivityQuick('month')">Ce mois</button><button class="btn" onclick="applyActivityQuick('lastmonth')">Mois dernier</button></div><div class="field"><label>Du</label><input type="date" id="activityFrom"></div><div class="field"><label>Au</label><input type="date" id="activityTo"></div><div class="btnrow" style="margin-top:14px"><button class="btn primary" style="flex:1" onclick="applyActivityRange()">Afficher cette période</button><button class="btn" onclick="closeActivityDatePicker()">Annuler</button></div><button class="btn" id="activityClearRangeBtn" style="width:100%;margin-top:9px;display:none" onclick="clearActivityRange()">Effacer le filtre</button><div class="small" style="margin-top:10px;text-align:center">Touchez une date pour la modifier.</div></div></div>
 <div class="modal" id="accountDetailModal" onclick="if(event.target===this)closeAccountDetail()"><div class="sheet"><div class="sheethead"><h2 id="accountDetailTitle">Compte</h2><button class="close" onclick="closeAccountDetail()">×</button></div><div id="accountDetailBody"></div></div></div>
 <div class="lockscreen" id="lockscreen"><div class="lockbox"><div class="brand"><img src="icon-192-v3.png" alt=""><span>MONETA</span></div><p class="muted">APPLICATION VERROUILLÉE</p><div class="field"><input id="unlockPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"></div><button class="btn primary" onclick="unlockApp()">Déverrouiller avec le PIN</button><button class="btn hidden" id="faceUnlockBtn" style="margin-top:9px" onclick="unlockWithFace()">Déverrouiller avec Face ID</button><p class="small" id="unlockError"></p></div></div>
 <div id="printReport" class="report-overlay" onclick="if(event.target===this)closeAnalyticsReport()"><div class="report-sheet" id="reportSheet"></div></div>
-<script src="app.js?v=29"></script></body></html>
+<script src="app.js?v=30"></script></body></html>
