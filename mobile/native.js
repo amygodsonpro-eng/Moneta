@@ -12,8 +12,9 @@ const MonetaBiometric = registerPlugin('MonetaBiometric');
 (function () {
   if (!Capacitor.isNativePlatform()) return;
   var g = window;
+  function $(id) { return document.getElementById(id); }
 
-  // ---- Textes propres à Android (FR + traductions EN/ES) ----
+  // ---- Textes propres a Android (FR + traductions EN/ES) ----
   var TR_EN = {
     "Déverrouillage par empreinte": "Fingerprint unlock",
     "L’empreinte digitale de ce téléphone s’active à l’ouverture. Le PIN reste toujours disponible en secours.": "This phone’s fingerprint is used when the app opens. The PIN always remains available as backup.",
@@ -84,7 +85,7 @@ const MonetaBiometric = registerPlugin('MonetaBiometric');
   var T_DENIED = "Autorise les notifications pour MONETA dans les réglages Android pour activer les rappels.";
   var T_REM_ACTIVE = "Les rappels arrivent même quand MONETA est fermée.";
 
-  function bioOn() { return !!(typeof state === 'object' && state && state.settings && state.settings.fingerprintUnlock); }
+  function bioOn() { try { return !!(typeof state === 'object' && state && state.settings && state.settings.fingerprintUnlock); } catch (e) { return false; } }
 
   function bioAvailable() {
     return new Promise(function (resolve) {
@@ -96,81 +97,89 @@ const MonetaBiometric = registerPlugin('MonetaBiometric');
 
   function relabelFaceUI() {
     try {
-      var fs = document.getElementById('faceStatus');
+      var fs = $( 'faceStatus' );
       if (fs) {
-        var split = fs.closest('.split');
-        if (split) {
+        var split = fs.closest ? fs.closest('.split') : (fs.parentNode && fs.parentNode.classList && fs.parentNode.classList.contains('split') ? fs.parentNode : null);
+        if (split && split.classList && split.classList.contains('split')) {
           var ti = split.querySelector('.item-title'); if (ti) ti.textContent = tr(T_TITLE);
           var de = split.querySelector('.small'); if (de) de.textContent = tr(T_DESC);
         }
       }
       var subs = document.querySelectorAll('.settings-summary .sg-sub');
       for (var i = 0; i < subs.length; i++) {
-        if (subs[i].textContent.indexOf('Face ID') >= 0 || subs[i].textContent.indexOf('empreinte') >= 0 || subs[i].textContent.indexOf('fingerprint') >= 0 || subs[i].textContent.indexOf('huella') >= 0) subs[i].textContent = tr(T_SUB);
+        var tx = subs[i].textContent || '';
+        if (tx.indexOf('Face ID') >= 0 || tx.indexOf('empreinte') >= 0 || tx.indexOf('fingerprint') >= 0 || tx.indexOf('huella') >= 0) subs[i].textContent = tr(T_SUB);
       }
-      var fb = document.getElementById('faceUnlockBtn'); if (fb) fb.textContent = tr(T_UNLOCK);
+      var fb = $('faceUnlockBtn'); if (fb) fb.textContent = tr(T_UNLOCK);
     } catch (e) {}
   }
 
   g.faceConfigured = function () { return bioOn(); };
 
   g.updateFaceUI = function () {
-    var on = bioOn();
-    if (g.$('faceStatus') || document.getElementById('faceStatus')) document.getElementById('faceStatus').textContent = on ? 'Activé' : 'Désactivé';
-    var ft = document.getElementById('faceToggle'); if (ft) ft.textContent = on ? tr(T_DISABLE) : tr(T_ENABLE);
-    var fb = document.getElementById('faceUnlockBtn'); if (fb) fb.classList.toggle('hidden', !on);
-    relabelFaceUI();
+    try {
+      var on = bioOn();
+      var st = $('faceStatus'); if (st) st.textContent = on ? 'Activé' : 'Désactivé';
+      var ft = $('faceToggle'); if (ft) ft.textContent = on ? tr(T_DISABLE) : tr(T_ENABLE);
+      var fb = $('faceUnlockBtn'); if (fb) fb.classList.toggle('hidden', !on);
+      relabelFaceUI();
+    } catch (e) { console.warn('MONETA face UI', e); }
   };
 
   g.toggleFace = async function () {
-    if (bioOn()) {
-      if (!confirm(tr(T_CONFIRM_OFF))) return;
-      state.settings.fingerprintUnlock = false;
-      await g.persist();
-      g.updateFaceUI();
-      alert(tr(T_DEACTIVATED));
-      return;
-    }
-    if (!state.settings.pinHash) { alert(tr(T_NEEDPIN)); return; }
-    var ok = await bioAvailable();
-    if (!ok) { alert(tr(T_UNAVAIL)); return; }
     try {
-      await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
-    } catch (e) { return; }
-    state.settings.fingerprintUnlock = true;
-    await g.persist();
-    g.updateFaceUI();
-    alert(tr(T_ACTIVATED));
+      if (bioOn()) {
+        if (!confirm(tr(T_CONFIRM_OFF))) return;
+        state.settings.fingerprintUnlock = false;
+        await persist();
+        g.updateFaceUI();
+        alert(tr(T_DEACTIVATED));
+        return;
+      }
+      if (!state.settings.pinHash) { alert(tr(T_NEEDPIN)); return; }
+      var ok = await bioAvailable();
+      if (!ok) { alert(tr(T_UNAVAIL)); return; }
+      try {
+        await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
+      } catch (e) { return; }
+      state.settings.fingerprintUnlock = true;
+      await persist();
+      g.updateFaceUI();
+      alert(tr(T_ACTIVATED));
+    } catch (e) { console.warn('MONETA toggleFace', e); }
   };
 
   g.unlockWithFace = async function (auto) {
-    if (!bioOn() || faceBusy) return;
-    var err = document.getElementById('unlockError');
-    if (!auto) { if (err) err.textContent = ''; if (g.disarmPinInput) g.disarmPinInput(); }
-    faceBusy = true;
     try {
-      var ok = await bioAvailable();
-      if (!ok) { if (err) err.textContent = tr(T_UNAVAIL); return; }
-      await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
-      g.lockClose();
-    } catch (e) {
-      if (err) err.textContent = auto ? tr(T_CANCELLED) : tr(T_FAILED);
-    } finally {
-      faceBusy = false;
-      if (auto) faceAutoDone = true;
-    }
+      if (!bioOn() || faceBusy) return;
+      var err = $('unlockError');
+      if (!auto) { if (err) err.textContent = ''; if (g.disarmPinInput) g.disarmPinInput(); }
+      faceBusy = true;
+      try {
+        var ok = await bioAvailable();
+        if (!ok) { if (err) err.textContent = tr(T_UNAVAIL); return; }
+        await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
+        g.lockClose();
+      } catch (e) {
+        if (err) err.textContent = auto ? tr(T_CANCELLED) : tr(T_FAILED);
+      } finally {
+        faceBusy = false;
+        if (auto) faceAutoDone = true;
+      }
+    } catch (e) { console.warn('MONETA unlockWithFace', e); }
   };
 
-  relabelFaceUI();
-  g.updateFaceUI();
-  setTimeout(function () { relabelFaceUI(); g.updateFaceUI(); }, 400);
-  setTimeout(function () { relabelFaceUI(); g.updateFaceUI(); }, 1600);
-
+  // ---- Interface ----
   try { var ps = StatusBar.setStyle({ style: Style.Dark }); if (ps && ps.catch) ps.catch(function () {}); } catch (e) {}
   try { var pb = StatusBar.setBackgroundColor({ color: '#000000' }); if (pb && pb.catch) pb.catch(function () {}); } catch (e) {}
   try { setTimeout(function () { var q = SplashScreen.hide(); if (q && q.catch) q.catch(function () {}); }, 200); } catch (e) {}
 
-  // ---- Exports JSON et CSV : écrire dans le cache puis ouvrir le partage Android ----
+  try { relabelFaceUI(); } catch (e) {}
+  try { g.updateFaceUI(); } catch (e) {}
+  setTimeout(function () { try { relabelFaceUI(); g.updateFaceUI(); } catch (e) {} }, 500);
+  setTimeout(function () { try { relabelFaceUI(); g.updateFaceUI(); } catch (e) {} }, 1800);
+
+  // ---- Exports JSON et CSV : ecrire dans le cache puis ouvrir le partage Android ----
   g.downloadBlob = function (blob, name) {
     return (async function () {
       try {
@@ -192,60 +201,68 @@ const MonetaBiometric = registerPlugin('MonetaBiometric');
   var origUpdateReminderUI = g.updateReminderUI;
   g.updateReminderUI = function () {
     try { origUpdateReminderUI(); } catch (e) { return; }
-    var note = document.getElementById('reminderNote');
-    if (!note) return;
-    var cfg = g.reminderCfg ? g.reminderCfg() : null;
-    if (permState === 'denied') note.textContent = tr(T_DENIED);
-    else if (permState === 'granted' && cfg && cfg.enabled) note.textContent = tr(T_REM_ACTIVE);
+    try {
+      var note = $('reminderNote');
+      if (!note) return;
+      var cfg = g.reminderCfg ? g.reminderCfg() : null;
+      if (permState === 'denied') note.textContent = tr(T_DENIED);
+      else if (permState === 'granted' && cfg && cfg.enabled) note.textContent = tr(T_REM_ACTIVE);
+    } catch (e) {}
   };
 
   g.toggleReminders = async function () {
-    var cfg = g.reminderCfg();
-    if (cfg.enabled) { cfg.enabled = false; await g.persist(true); g.updateReminderUI(); return; }
-    var st;
-    try { st = await LocalNotifications.checkPermissions(); } catch (e) { st = { display: 'denied' }; }
-    if (st.display === 'prompt' || st.display === 'prompt-with-rationale') {
-      try { st = await LocalNotifications.requestPermissions(); } catch (e) { st = { display: 'denied' }; }
-    }
-    permState = mapPerm(st.display);
-    if (permState !== 'granted') { alert(tr(T_DENIED)); g.updateReminderUI(); return; }
-    cfg.enabled = true; cfg.lastKey = null;
-    await g.persist(true); g.updateReminderUI(); g.checkReminders(false);
+    try {
+      var cfg = g.reminderCfg();
+      if (cfg.enabled) { cfg.enabled = false; await persist(true); g.updateReminderUI(); return; }
+      var st;
+      try { st = await LocalNotifications.checkPermissions(); } catch (e) { st = { display: 'denied' }; }
+      if (st.display === 'prompt' || st.display === 'prompt-with-rationale') {
+        try { st = await LocalNotifications.requestPermissions(); } catch (e) { st = { display: 'denied' }; }
+      }
+      permState = mapPerm(st.display);
+      if (permState !== 'granted') { alert(tr(T_DENIED)); g.updateReminderUI(); return; }
+      cfg.enabled = true; cfg.lastKey = null;
+      await persist(true); g.updateReminderUI(); g.checkReminders(false);
+    } catch (e) { console.warn('MONETA toggleReminders', e); }
   };
 
   g.sendReminderNotification = function (items) {
     if (permState !== 'granted') return false;
-    var overdue = items.some(function (i) { return i.days < 0; });
-    var title = g.reminderText(overdue ? 'MONETA — Échéances à traiter' : 'MONETA — Échéances proches');
-    var body = items.slice(0, 4).map(function (i) { return '• ' + i.title + ' — ' + i.amount + ' · ' + g.reminderText(g.dueWhenLabel(i.days)) + ' (' + i.dateLabel + ')'; }).join('\n') + (items.length > 4 ? '\n+' + (items.length - 4) + ' …' : '');
     try {
+      var overdue = items.some(function (i) { return i.days < 0; });
+      var title = g.reminderText(overdue ? 'MONETA — Échéances à traiter' : 'MONETA — Échéances proches');
+      var body = items.slice(0, 4).map(function (i) { return '• ' + i.title + ' — ' + i.amount + ' · ' + g.reminderText(g.dueWhenLabel(i.days)) + ' (' + i.dateLabel + ')'; }).join('\n') + (items.length > 4 ? '\n+' + (items.length - 4) + ' …' : '');
       var r = LocalNotifications.schedule({ notifications: [{ id: 1001, title: title, body: body, largeBody: body, summaryText: 'MONETA', schedule: { at: new Date(Date.now() + 400) } }] });
       if (r && r.catch) r.catch(function (e) { console.warn('MONETA rappel', e); });
       return true;
     } catch (e) { console.warn('MONETA rappel', e); return false; }
   };
 
-  LocalNotifications.checkPermissions().then(function (r) {
-    permState = mapPerm(r.display);
-    try { g.updateReminderUI(); } catch (e) {}
-  }).catch(function () {});
+  try {
+    LocalNotifications.checkPermissions().then(function (r) {
+      permState = mapPerm(r.display);
+      try { g.updateReminderUI(); } catch (e) {}
+    }).catch(function () {});
+  } catch (e) {}
 
   // ---- Bouton retour Android ----
-  App.addListener('backButton', function () {
-    try {
-      var lock = document.getElementById('lockscreen');
-      if (lock && lock.classList.contains('open')) { App.minimizeApp(); return; }
-      var m = document.getElementById('modal');
-      if (m && m.classList.contains('open')) { g.closeForm(); return; }
-      var a = document.getElementById('activityDateModal');
-      if (a && a.classList.contains('open')) { g.closeActivityDatePicker(); return; }
-      var d = document.getElementById('accountDetailModal');
-      if (d && d.classList.contains('open')) { g.closeAccountDetail(); return; }
-      var r = document.getElementById('printReport');
-      if (r && r.classList.contains('open')) { g.closeAnalyticsReport(); return; }
-      var v = document.querySelector('.view.active');
-      if (v && v.id !== 'home') { g.showView('home'); return; }
-      App.minimizeApp();
-    } catch (e) { try { App.minimizeApp(); } catch (_) {} }
-  });
+  try {
+    App.addListener('backButton', function () {
+      try {
+        var lock = $('lockscreen');
+        if (lock && lock.classList.contains('open')) { App.minimizeApp(); return; }
+        var m = $('modal');
+        if (m && m.classList.contains('open')) { g.closeForm(); return; }
+        var a = $('activityDateModal');
+        if (a && a.classList.contains('open')) { g.closeActivityDatePicker(); return; }
+        var d = $('accountDetailModal');
+        if (d && d.classList.contains('open')) { g.closeAccountDetail(); return; }
+        var r = $('printReport');
+        if (r && r.classList.contains('open')) { g.closeAnalyticsReport(); return; }
+        var v = document.querySelector('.view.active');
+        if (v && v.id !== 'home') { g.showView('home'); return; }
+        App.minimizeApp();
+      } catch (e) { try { App.minimizeApp(); } catch (_) {} }
+    });
+  } catch (e) {}
 })();
