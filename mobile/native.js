@@ -1,5 +1,5 @@
-// MONETA Android — pont natif. Ce fichier n'est chargé que dans l'application Android.
-import { Capacitor } from '@capacitor/core';
+// MONETA Android — pont natif (empreinte, notifications, partage, retour)
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
@@ -7,22 +7,54 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
+const MonetaBiometric = registerPlugin('MonetaBiometric');
+
 (function () {
   if (!Capacitor.isNativePlatform()) return;
   var g = window;
 
-  var TXT_DENIED = "Autorise les notifications pour MONETA dans les réglages Android pour activer les rappels.";
-  var TXT_ACTIVE = "Les rappels arrivent même quand MONETA est fermée.";
-  var TXT_PIN_ONLY = "PIN uniquement";
+  // ---- Textes propres à Android (FR + traductions EN/ES) ----
+  var TR_EN = {
+    "Déverrouillage par empreinte": "Fingerprint unlock",
+    "L’empreinte digitale de ce téléphone s’active à l’ouverture. Le PIN reste toujours disponible en secours.": "This phone’s fingerprint is used when the app opens. The PIN always remains available as backup.",
+    "PIN et déverrouillage par empreinte": "PIN and fingerprint unlock",
+    "Activer l’empreinte": "Enable fingerprint",
+    "Désactiver l’empreinte": "Disable fingerprint",
+    "Déverrouiller avec l’empreinte": "Unlock with fingerprint",
+    "Configure d’abord un PIN : il reste le moyen de secours si l’empreinte échoue.": "Set a PIN first: it remains the backup if the fingerprint fails.",
+    "L’empreinte n’est pas disponible sur ce téléphone. Configure une empreinte dans les réglages Android.": "Fingerprint is not available on this phone. Set up a fingerprint in Android settings.",
+    "Empreinte activée. Le PIN reste actif en secours.": "Fingerprint enabled. The PIN remains active as backup.",
+    "Empreinte désactivée. Le PIN reste actif.": "Fingerprint disabled. The PIN stays active.",
+    "Désactiver le déverrouillage par empreinte ? Ton PIN restera actif.": "Disable fingerprint unlock? Your PIN will stay active.",
+    "Empreinte annulée. Touchez le champ pour saisir ton PIN.": "Fingerprint cancelled. Tap the field to enter your PIN.",
+    "Empreinte non reconnue. Utilise ton PIN.": "Fingerprint not recognised. Use your PIN.",
+    "Touche le capteur d’empreinte": "Touch the fingerprint sensor",
+    "Autorise les notifications pour MONETA dans les réglages Android pour activer les rappels.": "Allow notifications for MONETA in Android settings to enable reminders.",
+    "Les rappels arrivent même quand MONETA est fermée.": "Reminders arrive even when MONETA is closed."
+  };
+  var TR_ES = {
+    "Déverrouillage par empreinte": "Desbloqueo con huella",
+    "L’empreinte digitale de ce téléphone s’active à l’ouverture. Le PIN reste toujours disponible en secours.": "La huella digital de este teléfono se usa al abrir. El PIN siempre queda disponible como respaldo.",
+    "PIN et déverrouillage par empreinte": "PIN y desbloqueo con huella",
+    "Activer l’empreinte": "Activar la huella",
+    "Désactiver l’empreinte": "Desactivar la huella",
+    "Déverrouiller avec l’empreinte": "Desbloquear con huella",
+    "Configure d’abord un PIN : il reste le moyen de secours si l’empreinte échoue.": "Configura primero un PIN: seguirá siendo el respaldo si la huella falla.",
+    "L’empreinte n’est pas disponible sur ce téléphone. Configure une empreinte dans les réglages Android.": "La huella no está disponible en este teléfono. Configura una huella en los ajustes de Android.",
+    "Empreinte activée. Le PIN reste actif en secours.": "Huella activada. El PIN sigue activo como respaldo.",
+    "Empreinte désactivée. Le PIN reste actif.": "Huella desactivada. El PIN sigue activo.",
+    "Désactiver le déverrouillage par empreinte ? Ton PIN restera actif.": "¿Desactivar el desbloqueo con huella? Tu PIN seguirá activo.",
+    "Empreinte annulée. Touchez le champ pour saisir ton PIN.": "Huella cancelada. Toca el campo para escribir tu PIN.",
+    "Empreinte non reconnue. Utilise ton PIN.": "Huella no reconocida. Usa tu PIN.",
+    "Touche le capteur d’empreinte": "Toca el sensor de huella",
+    "Autorise les notifications pour MONETA dans les réglages Android pour activer les rappels.": "Permite las notificaciones para MONETA en los ajustes de Android para activar los recordatorios.",
+    "Les rappels arrivent même quand MONETA est fermée.": "Los recordatorios llegan aunque MONETA esté cerrada."
+  };
   try {
     if (typeof I18N === 'object' && I18N) {
       I18N.en = I18N.en || {}; I18N.es = I18N.es || {};
-      I18N.en[TXT_DENIED] = "Allow notifications for MONETA in Android settings to enable reminders.";
-      I18N.es[TXT_DENIED] = "Permite las notificaciones para MONETA en los ajustes de Android para activar los recordatorios.";
-      I18N.en[TXT_ACTIVE] = "Reminders arrive even when MONETA is closed.";
-      I18N.es[TXT_ACTIVE] = "Los recordatorios llegan aunque MONETA esté cerrada.";
-      I18N.en[TXT_PIN_ONLY] = "PIN only";
-      I18N.es[TXT_PIN_ONLY] = "Solo PIN";
+      Object.keys(TR_EN).forEach(function (k) { I18N.en[k] = TR_EN[k]; });
+      Object.keys(TR_ES).forEach(function (k) { I18N.es[k] = TR_ES[k]; });
     }
   } catch (e) {}
 
@@ -34,26 +66,111 @@ import { StatusBar, Style } from '@capacitor/status-bar';
     return s;
   }
 
-  // Apparence : masquer les réglages propres à iOS (Face ID)
-  function hideFaceUI() {
-    var fs = document.getElementById('faceStatus');
-    if (fs) { var split = fs.closest('.split'); if (split) split.style.display = 'none'; }
-    var ft = document.getElementById('faceToggle');
-    if (ft && ft.parentElement) ft.parentElement.style.display = 'none';
-    var fb = document.getElementById('faceUnlockBtn');
-    if (fb) fb.style.display = 'none';
-    var subs = document.querySelectorAll('.settings-summary .sg-sub');
-    for (var i = 0; i < subs.length; i++) {
-      if (subs[i].textContent.indexOf('Face ID') >= 0 && subs[i].textContent.indexOf('PIN') >= 0) subs[i].textContent = tr(TXT_PIN_ONLY);
-    }
+  // ---- Empreinte digitale ----
+  var T_TITLE = "Déverrouillage par empreinte";
+  var T_DESC = "L’empreinte digitale de ce téléphone s’active à l’ouverture. Le PIN reste toujours disponible en secours.";
+  var T_SUB = "PIN et déverrouillage par empreinte";
+  var T_ENABLE = "Activer l’empreinte";
+  var T_DISABLE = "Désactiver l’empreinte";
+  var T_UNLOCK = "Déverrouiller avec l’empreinte";
+  var T_NEEDPIN = "Configure d’abord un PIN : il reste le moyen de secours si l’empreinte échoue.";
+  var T_UNAVAIL = "L’empreinte n’est pas disponible sur ce téléphone. Configure une empreinte dans les réglages Android.";
+  var T_ACTIVATED = "Empreinte activée. Le PIN reste actif en secours.";
+  var T_DEACTIVATED = "Empreinte désactivée. Le PIN reste actif.";
+  var T_CONFIRM_OFF = "Désactiver le déverrouillage par empreinte ? Ton PIN restera actif.";
+  var T_CANCELLED = "Empreinte annulée. Touchez le champ pour saisir ton PIN.";
+  var T_FAILED = "Empreinte non reconnue. Utilise ton PIN.";
+  var T_PROMPT = "Touche le capteur d’empreinte";
+  var T_DENIED = "Autorise les notifications pour MONETA dans les réglages Android pour activer les rappels.";
+  var T_REM_ACTIVE = "Les rappels arrivent même quand MONETA est fermée.";
+
+  function bioOn() { return !!(typeof state === 'object' && state && state.settings && state.settings.fingerprintUnlock); }
+
+  function bioAvailable() {
+    return new Promise(function (resolve) {
+      try {
+        MonetaBiometric.isAvailable().then(function (r) { resolve(!!(r && r.available)); }).catch(function () { resolve(false); });
+      } catch (e) { resolve(false); }
+    });
   }
-  hideFaceUI();
+
+  function relabelFaceUI() {
+    try {
+      var fs = document.getElementById('faceStatus');
+      if (fs) {
+        var split = fs.closest('.split');
+        if (split) {
+          var ti = split.querySelector('.item-title'); if (ti) ti.textContent = tr(T_TITLE);
+          var de = split.querySelector('.small'); if (de) de.textContent = tr(T_DESC);
+        }
+      }
+      var subs = document.querySelectorAll('.settings-summary .sg-sub');
+      for (var i = 0; i < subs.length; i++) {
+        if (subs[i].textContent.indexOf('Face ID') >= 0 || subs[i].textContent.indexOf('empreinte') >= 0 || subs[i].textContent.indexOf('fingerprint') >= 0 || subs[i].textContent.indexOf('huella') >= 0) subs[i].textContent = tr(T_SUB);
+      }
+      var fb = document.getElementById('faceUnlockBtn'); if (fb) fb.textContent = tr(T_UNLOCK);
+    } catch (e) {}
+  }
+
+  g.faceConfigured = function () { return bioOn(); };
+
+  g.updateFaceUI = function () {
+    var on = bioOn();
+    if (g.$('faceStatus') || document.getElementById('faceStatus')) document.getElementById('faceStatus').textContent = on ? 'Activé' : 'Désactivé';
+    var ft = document.getElementById('faceToggle'); if (ft) ft.textContent = on ? tr(T_DISABLE) : tr(T_ENABLE);
+    var fb = document.getElementById('faceUnlockBtn'); if (fb) fb.classList.toggle('hidden', !on);
+    relabelFaceUI();
+  };
+
+  g.toggleFace = async function () {
+    if (bioOn()) {
+      if (!confirm(tr(T_CONFIRM_OFF))) return;
+      state.settings.fingerprintUnlock = false;
+      await g.persist();
+      g.updateFaceUI();
+      alert(tr(T_DEACTIVATED));
+      return;
+    }
+    if (!state.settings.pinHash) { alert(tr(T_NEEDPIN)); return; }
+    var ok = await bioAvailable();
+    if (!ok) { alert(tr(T_UNAVAIL)); return; }
+    try {
+      await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
+    } catch (e) { return; }
+    state.settings.fingerprintUnlock = true;
+    await g.persist();
+    g.updateFaceUI();
+    alert(tr(T_ACTIVATED));
+  };
+
+  g.unlockWithFace = async function (auto) {
+    if (!bioOn() || faceBusy) return;
+    var err = document.getElementById('unlockError');
+    if (!auto) { if (err) err.textContent = ''; if (g.disarmPinInput) g.disarmPinInput(); }
+    faceBusy = true;
+    try {
+      var ok = await bioAvailable();
+      if (!ok) { if (err) err.textContent = tr(T_UNAVAIL); return; }
+      await MonetaBiometric.authenticate({ title: 'MONETA', subtitle: '', description: tr(T_PROMPT), cancel: tr('Annuler') });
+      g.lockClose();
+    } catch (e) {
+      if (err) err.textContent = auto ? tr(T_CANCELLED) : tr(T_FAILED);
+    } finally {
+      faceBusy = false;
+      if (auto) faceAutoDone = true;
+    }
+  };
+
+  relabelFaceUI();
+  g.updateFaceUI();
+  setTimeout(function () { relabelFaceUI(); g.updateFaceUI(); }, 400);
+  setTimeout(function () { relabelFaceUI(); g.updateFaceUI(); }, 1600);
 
   try { var ps = StatusBar.setStyle({ style: Style.Dark }); if (ps && ps.catch) ps.catch(function () {}); } catch (e) {}
   try { var pb = StatusBar.setBackgroundColor({ color: '#000000' }); if (pb && pb.catch) pb.catch(function () {}); } catch (e) {}
   try { setTimeout(function () { var q = SplashScreen.hide(); if (q && q.catch) q.catch(function () {}); }, 200); } catch (e) {}
 
-  // Exports JSON et CSV : écrire dans le cache puis ouvrir le partage Android
+  // ---- Exports JSON et CSV : écrire dans le cache puis ouvrir le partage Android ----
   g.downloadBlob = function (blob, name) {
     return (async function () {
       try {
@@ -67,7 +184,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
     })();
   };
 
-  // Rappels : notifications locales Android à la place de l'API web
+  // ---- Rappels : notifications locales Android ----
   var permState = 'default';
   function mapPerm(d) { return d === 'granted' ? 'granted' : (d === 'denied' ? 'denied' : 'default'); }
   g.reminderPermission = function () { return permState; };
@@ -78,8 +195,8 @@ import { StatusBar, Style } from '@capacitor/status-bar';
     var note = document.getElementById('reminderNote');
     if (!note) return;
     var cfg = g.reminderCfg ? g.reminderCfg() : null;
-    if (permState === 'denied') note.textContent = tr(TXT_DENIED);
-    else if (permState === 'granted' && cfg && cfg.enabled) note.textContent = tr(TXT_ACTIVE);
+    if (permState === 'denied') note.textContent = tr(T_DENIED);
+    else if (permState === 'granted' && cfg && cfg.enabled) note.textContent = tr(T_REM_ACTIVE);
   };
 
   g.toggleReminders = async function () {
@@ -91,7 +208,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
       try { st = await LocalNotifications.requestPermissions(); } catch (e) { st = { display: 'denied' }; }
     }
     permState = mapPerm(st.display);
-    if (permState !== 'granted') { alert(tr(TXT_DENIED)); g.updateReminderUI(); return; }
+    if (permState !== 'granted') { alert(tr(T_DENIED)); g.updateReminderUI(); return; }
     cfg.enabled = true; cfg.lastKey = null;
     await g.persist(true); g.updateReminderUI(); g.checkReminders(false);
   };
@@ -113,7 +230,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
     try { g.updateReminderUI(); } catch (e) {}
   }).catch(function () {});
 
-  // Bouton retour Android
+  // ---- Bouton retour Android ----
   App.addListener('backButton', function () {
     try {
       var lock = document.getElementById('lockscreen');
