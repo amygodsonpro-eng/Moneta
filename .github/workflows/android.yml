@@ -42,16 +42,9 @@ jobs:
 
       - name: Icone et ecran de demarrage
         run: |
-          mkdir -p assets
-          convert icon-512-v3.png -resize 1024x1024 assets/icon.png
-          cp assets/icon.png assets/icon-only.png
-          convert -size 2732x2732 xc:"#000000" \( icon-512-v3.png -resize 620x620 \) -gravity center -composite assets/splash.png
-          cp assets/splash.png assets/splash-dark.png
+          npm install --no-audit --no-fund --no-save sharp
+          node mobile/prepare-assets.mjs
           npx --yes @capacitor/assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
-
-      - name: Icone de notification
-        run: |
-          convert icon-192-v3.png -resize 96x96 android/app/src/main/res/drawable/ic_stat_moneta.png
 
       - name: Cle de signature
         run: |
