@@ -36,7 +36,7 @@ jobs:
         run: npx cap add android
 
       - name: Adapter le projet Android
-        run: node android/patch-android.mjs
+        run: node mobile/patch-android.mjs
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
 
